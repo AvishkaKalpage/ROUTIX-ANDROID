@@ -37,6 +37,15 @@ class NetworkStatusTest {
     }
 
     @Test
+    fun buildsRouterPageUrlOnlyForValidIpv4Gateway() {
+        assertEquals("http://192.168.1.1/", routerAdminUrl("192.168.1.1"))
+        assertEquals(null, routerAdminUrl("—"))
+        assertEquals(null, routerAdminUrl("192.168.1.999"))
+        assertEquals(null, routerAdminUrl("fe80::1"))
+        assertEquals(null, routerAdminUrl("0.0.0.0"))
+    }
+
+    @Test
     fun preservesUnavailableDetailsWithoutInventingValues() {
         val result = buildNetworkCheckResult(true, "—", "—", "—")
 
