@@ -9,6 +9,8 @@ import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +59,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            var connectedDevices by remember { mutableStateOf(emptyList<ConnectedDevice>()) }
+            var devicesLoaded by remember { mutableStateOf(false) }
+            val routerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
+                if (activityResult.resultCode == RESULT_OK) {
+                    val payload = activityResult.data?.getStringExtra(RouterAdminActivity.EXTRA_CONNECTED_DEVICES_JSON)
+                    if (payload != null) {
+                        connectedDevices = parseConnectedDevices(payload)
+                        devicesLoaded = true
+                    }
+                }
+            }
             MaterialTheme(
                 colorScheme = darkColorScheme(
                     primary = RoutixBlue,
@@ -70,17 +83,19 @@ class MainActivity : ComponentActivity() {
                 RoutixDashboard(
                     onCheckNetwork = { inspectLocalNetwork(this) },
                     onOpenRouter = { url -> openRouterAdminPage(this, url) },
-                    onOpenRouterInApp = { gateway -> openRouterAdminInApp(this, gateway) }
+                    onOpenRouterInApp = { gateway -> routerAdminIntent(this, gateway)?.let(routerLauncher::launch) },
+                    connectedDevices = connectedDevices,
+                    devicesLoaded = devicesLoaded
                 )
             }
         }
     }
 }
 
-private fun openRouterAdminInApp(context: Context, gateway: String) {
-    val validUrl = routerAdminUrl(gateway) ?: return
-    val intent = Intent(context, RouterAdminActivity::class.java).putExtra(RouterAdminActivity.EXTRA_GATEWAY_URL, validUrl)
-    context.startActivity(intent)
+private fun routerAdminIntent(context: Context, gateway: String): Intent? {
+    val validUrl = routerAdminUrl(gateway) ?: return null
+    return Intent(context, RouterAdminActivity::class.java)
+        .putExtra(RouterAdminActivity.EXTRA_GATEWAY_URL, validUrl)
 }
 
 private fun openRouterAdminPage(context: Context, url: String) {
@@ -125,7 +140,9 @@ private fun inspectLocalNetwork(context: Context): NetworkCheckResult {
 private fun RoutixDashboard(
     onCheckNetwork: () -> NetworkCheckResult,
     onOpenRouter: (String) -> Unit,
-    onOpenRouterInApp: (String) -> Unit
+    onOpenRouterInApp: (String) -> Unit,
+    connectedDevices: List<ConnectedDevice>,
+    devicesLoaded: Boolean
 ) {
     var result by remember {
         mutableStateOf(NetworkCheckResult("Not checked", "Check your current connection to identify the local network gateway."))
@@ -206,6 +223,42 @@ private fun RoutixDashboard(
                     )
                 }
             }
+            if (devicesLoaded) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = RoutixSurface)
+                ) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("CONNECTED DEVICES", color = RoutixMuted, fontSize = 11.sp, letterSpacing = 1.sp)
+                            Text("${connectedDevices.size} found", color = Color(0xFF83B6FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (connectedDevices.isEmpty()) {
+                            Text(
+                                "No device rows were returned. Open Device Settings → Connected Devices in the router page and load again.",
+                                color = RoutixMuted,
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp
+                            )
+                        } else {
+                            connectedDevices.forEachIndexed { index, device ->
+                                ConnectedDeviceCard(index + 1, device)
+                            }
+                        }
+                        Text(
+                            "Read from the router's visible Connected Devices page. Open in-app router login to refresh this list.",
+                            color = RoutixMuted,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+            }
             Text("LOCAL NETWORK DETAILS", color = RoutixMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DetailCard("Router gateway", result.gateway)
@@ -258,6 +311,47 @@ private fun RoutixDashboard(
                 fontSize = 12.sp,
                 lineHeight = 18.sp
             )
+        }
+    }
+}
+
+internal data class ConnectedDevice(
+    val host: String,
+    val ip: String,
+    val mac: String,
+    val ssid: String
+)
+
+internal fun parseConnectedDevices(payload: String): List<ConnectedDevice> {
+    return try {
+        val array = org.json.JSONArray(payload)
+        (0 until minOf(array.length(), 64)).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val device = ConnectedDevice(
+                host = item.optString("host", "Unknown device").take(80),
+                ip = item.optString("ip", "").take(45),
+                mac = item.optString("mac", "").take(24),
+                ssid = item.optString("ssid", "").take(80)
+            )
+            if (device.host.isBlank() && device.ip.isBlank() && device.mac.isBlank()) null else device
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+@Composable
+private fun ConnectedDeviceCard(number: Int, device: ConnectedDevice) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF192638))
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("$number. ${device.host.ifBlank { "Unknown device" }}", color = RoutixText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            if (device.ip.isNotBlank()) Text("IP  •  ${device.ip}", color = Color(0xFFB8C7DB), fontSize = 12.sp)
+            if (device.mac.isNotBlank()) Text("MAC  •  ${device.mac}", color = RoutixMuted, fontSize = 11.sp)
+            if (device.ssid.isNotBlank()) Text("Wi-Fi  •  ${device.ssid}", color = RoutixMuted, fontSize = 11.sp)
         }
     }
 }
