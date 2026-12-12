@@ -30,6 +30,7 @@ ROUTIX is a native Android companion for compatible home routers, beginning with
 - The Device Settings UI exposes connected Wi-Fi devices, DHCP, PIN management, static IP/routing, DDNS, cell locking, backup data, internet/statistics, and Wi-Fi settings. The Static Routing Table was observed empty in the user's current router session. These are observed menu capabilities only; ROUTIX does not yet read or change them.
 - The Statistics Settings page is labelled Data Management; its control was observed Disabled and the page warns that usage is approximate and actual usage should be checked with the network operator. ROUTIX has not enabled or modified this setting.
 - The Wi-Fi Settings page exposes a Wi-Fi Switch (observed Enabled), SSID Settings, WPS Settings, MAC Filter, and Advanced Settings. The screenshot confirms menu availability only; ROUTIX has not changed any wireless setting.
+- A separate router compatibility investigation records the observed SLT admin UI, related public documentation, API research caveats, and the next safe verification gates (`docs/ROUTER_COMPATIBILITY.md`).
 - No router credentials, session tokens, IMEI, IMSI, MAC addresses, or WAN identifiers are stored in the repository.
 
 ## Build
