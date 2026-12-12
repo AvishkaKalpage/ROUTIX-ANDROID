@@ -35,9 +35,16 @@ internal fun routerAdminUrl(gateway: String): String? {
     val octets = gateway.split(".")
     if (octets.size != 4) return null
     val values = octets.map { octet ->
-        if (octet.isEmpty() || octet.any { !it.isDigit() }) return null
+        if (octet.isEmpty() || octet.any { it !in '0'..'9' }) return null
         octet.toIntOrNull()?.takeIf { it in 0..255 } ?: return null
     }
-    if (values.all { it == 0 }) return null
+
+    // Only open RFC 1918 private IPv4 addresses as router admin pages.
+    // This prevents malformed or public gateway values becoming browser targets.
+    val isPrivateAddress = values[0] == 10 ||
+        (values[0] == 172 && values[1] in 16..31) ||
+        (values[0] == 192 && values[1] == 168)
+    if (!isPrivateAddress) return null
+
     return "http://$gateway/"
 }
