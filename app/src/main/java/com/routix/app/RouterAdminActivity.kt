@@ -175,25 +175,47 @@ class RouterAdminActivity : Activity() {
                 const scriptUrls = Array.from(document.scripts)
                   .map(s => s.src ? cleanPath(s.src) : null).filter(Boolean);
                 const inlineScripts = Array.from(document.scripts)
-                  .filter(s => !s.src).map(s => s.textContent || '');
+                  .filter(s => !s.src).map(s => ({path: '<inline>', text: s.textContent || ''}));
                 const sources = inlineScripts.slice();
                 const fetchResults = [];
                 for (const path of scriptUrls) {
                   try {
                     const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store' });
                     fetchResults.push({path, status: response.status, ok: response.ok});
-                    if (response.ok) sources.push(await response.text());
+                    if (response.ok) sources.push({path, text: await response.text()});
                   } catch (error) {
                     fetchResults.push({path, error: String(error).slice(0, 160)});
                   }
                 }
                 const candidates = new Set();
+                const apiCallSites = [];
                 const routePattern = /["'`]((?:\/|\.\/)(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]*(?:api|goform|cgi|reqproc|action|ajax|device|client|wifi|wlan|status|login)[A-Za-z0-9_.\/-]*)["'`]/ig;
-                for (const source of sources) {
+                for (const item of sources) {
+                  const source = item.text || '';
                   let match;
                   while ((match = routePattern.exec(source)) !== null) {
                     const path = cleanPath(match[1]);
                     if (path && path.length < 180) candidates.add(path);
+                  }
+                  const callPattern = /(?:reqproc\/proc_(?:get|post)|proc_(?:get|post))/ig;
+                  while ((match = callPattern.exec(source)) !== null && apiCallSites.length < 40) {
+                    const start = Math.max(0, match.index - 260);
+                    const end = Math.min(source.length, match.index + 420);
+                    const context = source.slice(start, end);
+                    const keyBlocks = [];
+                    const objectPattern = /(?:data|params|postData|requestData)\\s*:\\s*\\{([^}]{0,1200})\\}/ig;
+                    let objectMatch;
+                    while ((objectMatch = objectPattern.exec(context)) !== null) {
+                      const keys = Array.from(objectMatch[1].matchAll(/([A-Za-z_$][\\w$]*)\\s*:/g)).map(x => x[1]);
+                      if (keys.length) keyBlocks.push(keys.slice(0, 30));
+                    }
+                    const functionMatch = source.slice(Math.max(0, start - 500), start).match(/(?:function\\s+([\\w$]+)|([\\w$]+)\\s*[:=]\\s*function)\\s*\\(/);
+                    apiCallSites.push({
+                      source: item.path,
+                      endpoint: match[0].toLowerCase().includes('proc_post') ? '/reqproc/proc_post' : '/reqproc/proc_get',
+                      functionName: functionMatch ? (functionMatch[1] || functionMatch[2]) : null,
+                      requestObjectKeys: keyBlocks
+                    });
                   }
                 }
                 const output = {
@@ -209,7 +231,7 @@ class RouterAdminActivity : Activity() {
                   })),
                   sameOriginResources: performance.getEntriesByType('resource')
                     .map(e => cleanPath(e.name)).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i),
-                  possibleApiRoutes: Array.from(candidates).slice(0, 100)
+                  possibleApiRoutes: Array.from(candidates).slice(0, 100),\n                  apiCallSites
                 };
                 window.RoutixBridge.onInspectionResult(JSON.stringify(output));
               } catch (error) {
