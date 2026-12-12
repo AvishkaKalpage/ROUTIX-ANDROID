@@ -23,6 +23,7 @@ ROUTIX is a native Android companion for compatible home routers, beginning with
 - Read-only detection of the active network, IPv4 default gateway, phone IPv4 address, and interface name.
 - Mobile-network gateways are never labelled as router gateways.
 - A validated gateway can be opened in the phone's browser; ROUTIX does not collect or store router credentials.
+- A read-only TCP reachability check probes common router admin ports (80, 443, 8080, 8443) on the validated private gateway from an IO thread. It reports port reachability only and does not authenticate or modify router settings.
 - Explicit disconnected/unknown states; no simulated router data.
 - GitHub Actions workflow configured to run unit tests and upload a debug APK.
 - On-device testing confirmed the SLT-Mobitel 4G LTE admin page is reachable at the detected private gateway after the user signs in through the external browser.
