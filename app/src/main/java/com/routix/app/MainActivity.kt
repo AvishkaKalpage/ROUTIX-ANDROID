@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.net.Inet4Address
 
+private const val EXTRA_CONNECTED_DEVICES_JSON = "com.routix.app.CONNECTED_DEVICES_JSON"
+
 private val RoutixBackground = Color(0xFF090D14)
 private val RoutixSurface = Color(0xFF121A26)
 private val RoutixBlue = Color(0xFF3978F6)
@@ -63,7 +65,7 @@ class MainActivity : ComponentActivity() {
             var devicesLoaded by remember { mutableStateOf(false) }
             val routerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
                 if (activityResult.resultCode == RESULT_OK) {
-                    val payload = activityResult.data?.getStringExtra(RouterAdminActivity.EXTRA_CONNECTED_DEVICES_JSON)
+                    val payload = activityResult.data?.getStringExtra(EXTRA_CONNECTED_DEVICES_JSON)
                     if (payload != null) {
                         connectedDevices = parseConnectedDevices(payload)
                         devicesLoaded = true
