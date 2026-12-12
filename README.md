@@ -36,3 +36,9 @@ The GitHub Actions workflow builds the debug APK with Gradle 8.11.1 and JDK 17. 
 4. Add read-only integration for a confirmed router model before implementing settings changes.
 
 Router features depend on the exact model, firmware, local admin interface/API, and network permissions. A feature will remain unavailable until support is verified.
+
+
+## Quality checks
+
+- Network status unit tests cover Wi-Fi gateway detection, missing gateway, non-Wi-Fi connections, and unavailable values.
+- CI runs unit tests before assembling the debug APK.
