@@ -60,4 +60,16 @@ class NetworkStatusTest {
         assertEquals("—", result.localIp)
         assertEquals("—", result.interfaceName)
     }
+    @Test
+    fun probeTargetAcceptsOnlyPrivateRouterGateways() {
+        assertEquals("http://192.168.1.1", validateProbeTarget("192.168.1.1"))
+        assertEquals(null, validateProbeTarget("8.8.8.8"))
+        assertEquals(null, validateProbeTarget("—"))
+    }
+
+    @Test
+    fun adminProbeUsesOnlyTheDocumentedCommonPorts() {
+        assertEquals(listOf(80, 443, 8080, 8443), ROUTER_ADMIN_PORTS)
+    }
+
 }
