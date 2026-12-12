@@ -129,7 +129,15 @@ private fun RoutixDashboard(onCheckNetwork: () -> NetworkCheckResult) {
                     Text(result.headline, color = RoutixText, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                     Text(result.detail, color = RoutixMuted, fontSize = 13.sp, lineHeight = 19.sp)
                     Button(
-                        onClick = { result = onCheckNetwork() },
+                        onClick = {
+                            result = try {
+                                onCheckNetwork()
+                            } catch (_: SecurityException) {
+                                NetworkCheckResult("Network access unavailable", "Android did not allow ROUTIX to read local network details.")
+                            } catch (_: RuntimeException) {
+                                NetworkCheckResult("Network check failed", "Android could not read network details. Please try again.")
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = RoutixBlue)
