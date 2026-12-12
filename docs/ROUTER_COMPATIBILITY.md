@@ -39,3 +39,14 @@ ROUTIX must not copy that protocol into the app as if it were confirmed for this
 ## Current ROUTIX status
 
 ROUTIX currently discovers the Android Wi-Fi gateway and opens the admin page in the external browser. It does not yet authenticate to the router, read router API data, or change router settings.
+
+
+## Additional firmware-family research (2026-12-13)
+
+Public references now make a ZLT S20-family identification plausible, but not confirmed:
+
+- A public ZLT S20 reverse-engineering project describes support as firmware-dependent and explicitly warns that vendor patches changed the APIs; it reports only partial support across S20 variants and full support for a specific 237-based variant. This is not evidence that S20_1.13.4 exposes the same API. Reference: https://github.com/sirbits/wrice-zlt-s20-unlocker
+- A separate ZLT/ZTE client documents a `reqproc` JSON protocol and says its login and token flow were live-verified on an MTN ZLT T10D MAX / ZTE NV8645 CPE, not this SLT-Mobitel unit. Reference: https://github.com/exbyte-dev/zltrouter/blob/master/docs/protocol.md
+- A published LTE router guide shows firmware label `S20_1.10.1` and a connected-device interface, which supports the existence of S20-branded firmware variants but does not establish hardware identity or API compatibility for `S20_1.13.4`. Reference: https://www.kdelectronics.ie/sites/admin/plugins/elfinder/files/kdtrade/ExtraDocs/37047/Blake-Instructions-LTE_Products-BLA4GROUTER.pdf
+
+**Decision:** do not implement guessed `reqproc` calls or attempt automated login yet. First obtain the exact frontend assets and endpoint contract from the user's own router firmware, then validate read-only calls against the visible Connected Devices page. The existing ROUTIX port check remains a TCP reachability diagnostic only.
