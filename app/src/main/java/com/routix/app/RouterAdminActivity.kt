@@ -219,13 +219,13 @@ class RouterAdminActivity : Activity() {
                     const end = Math.min(source.length, match.index + 420);
                     const context = source.slice(start, end);
                     const keyBlocks = [];
-                    const objectPattern = /(?:data|params|postData|requestData)\\s*:\\s*\\{([^}]{0,1200})\\}/ig;
+                    const objectPattern = /(?:data|params|postData|requestData)\s*:\s*\\{([^}]{0,1200})\\}/ig;
                     let objectMatch;
                     while ((objectMatch = objectPattern.exec(context)) !== null) {
-                      const keys = Array.from(objectMatch[1].matchAll(/([A-Za-z_$][\\w$]*)\\s*:/g)).map(x => x[1]);
+                      const keys = Array.from(objectMatch[1].matchAll(/([A-Za-z_$][\w$]*)\s*:/g)).map(x => x[1]);
                       if (keys.length) keyBlocks.push(keys.slice(0, 30));
                     }
-                    const functionMatch = source.slice(Math.max(0, start - 500), start).match(/(?:function\\s+([\\w$]+)|([\\w$]+)\\s*[:=]\\s*function)\\s*\\(/);
+                    const functionMatch = source.slice(Math.max(0, start - 500), start).match(/(?:function\s+([\w$]+)|([\w$]+)\s*[:=]\s*function)\s*\\(/);
                     apiCallSites.push({
                       source: item.path,
                       endpoint: match[0].toLowerCase().includes('proc_post') ? '/reqproc/proc_post' : '/reqproc/proc_get',
@@ -247,7 +247,8 @@ class RouterAdminActivity : Activity() {
                   })),
                   sameOriginResources: performance.getEntriesByType('resource')
                     .map(e => cleanPath(e.name)).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i),
-                  possibleApiRoutes: Array.from(candidates).slice(0, 100),\n                  apiCallSites
+                  possibleApiRoutes: Array.from(candidates).slice(0, 100),
+                  apiCallSites
                 };
                 window.RoutixBridge.onInspectionResult(JSON.stringify(output));
               } catch (error) {
