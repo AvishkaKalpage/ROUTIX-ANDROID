@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import java.net.Inet4Address
 
 private const val EXTRA_CONNECTED_DEVICES_JSON = "com.routix.app.CONNECTED_DEVICES_JSON"
+private const val EXTRA_ROUTER_SIGNAL_JSON = "com.routix.app.ROUTER_SIGNAL_JSON"
 
 private val RoutixBackground = Color(0xFF090D14)
 private val RoutixSurface = Color(0xFF121A26)
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var connectedDevices by remember { mutableStateOf(emptyList<ConnectedDevice>()) }
             var devicesLoaded by remember { mutableStateOf(false) }
+            var routerSignal by remember { mutableStateOf("") }
             val routerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
                 if (activityResult.resultCode == RESULT_OK) {
                     val payload = activityResult.data?.getStringExtra(EXTRA_CONNECTED_DEVICES_JSON)
@@ -70,6 +72,8 @@ class MainActivity : ComponentActivity() {
                         connectedDevices = parseConnectedDevices(payload)
                         devicesLoaded = true
                     }
+                    val signalPayload = activityResult.data?.getStringExtra(EXTRA_ROUTER_SIGNAL_JSON)
+                    if (signalPayload != null) routerSignal = parseRouterSignal(signalPayload)
                 }
             }
             MaterialTheme(
@@ -87,7 +91,8 @@ class MainActivity : ComponentActivity() {
                     onOpenRouter = { url -> openRouterAdminPage(this, url) },
                     onOpenRouterInApp = { gateway -> routerAdminIntent(this, gateway)?.let(routerLauncher::launch) },
                     connectedDevices = connectedDevices,
-                    devicesLoaded = devicesLoaded
+                    devicesLoaded = devicesLoaded,
+                    routerSignal = routerSignal
                 )
             }
         }
@@ -144,7 +149,8 @@ private fun RoutixDashboard(
     onOpenRouter: (String) -> Unit,
     onOpenRouterInApp: (String) -> Unit,
     connectedDevices: List<ConnectedDevice>,
-    devicesLoaded: Boolean
+    devicesLoaded: Boolean,
+    routerSignal: String
 ) {
     var result by remember {
         mutableStateOf(NetworkCheckResult("Not checked", "Check your current connection to identify the local network gateway."))
@@ -261,6 +267,19 @@ private fun RoutixDashboard(
                     }
                 }
             }
+            if (routerSignal.isNotBlank()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = RoutixSurface)
+                ) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("ROUTER SIGNAL / NETWORK STATUS", color = RoutixMuted, fontSize = 11.sp, letterSpacing = 1.sp)
+                        Text(routerSignal, color = RoutixText, fontSize = 13.sp, lineHeight = 19.sp)
+                        Text("Read from visible router status information. Values depend on what the firmware displays.", color = RoutixMuted, fontSize = 11.sp)
+                    }
+                }
+            }
             Text("LOCAL NETWORK DETAILS", color = RoutixMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DetailCard("Router gateway", result.gateway)
@@ -323,6 +342,15 @@ internal data class ConnectedDevice(
     val mac: String,
     val ssid: String
 )
+
+internal fun parseRouterSignal(payload: String): String {
+    return try {
+        val array = org.json.JSONArray(payload)
+        (0 until minOf(array.length(), 16)).mapNotNull { i ->
+            array.optString(i).trim().takeIf { it.isNotBlank() }
+        }.distinct().joinToString("\n").take(1800)
+    } catch (_: Exception) { "" }
+}
 
 internal fun parseConnectedDevices(payload: String): List<ConnectedDevice> {
     return try {
