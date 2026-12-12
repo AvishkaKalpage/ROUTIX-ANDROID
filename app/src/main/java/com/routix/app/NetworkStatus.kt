@@ -17,7 +17,7 @@ internal fun buildNetworkCheckResult(
     !isWifi -> NetworkCheckResult(
         "Wi-Fi not connected",
         "A network connection is active, but it is not Wi-Fi. Connect to your home router's Wi-Fi to continue.",
-        gateway, localIp, interfaceName
+        "—", localIp, interfaceName
     )
     gateway == "—" -> NetworkCheckResult(
         "Wi-Fi found; gateway unavailable",
