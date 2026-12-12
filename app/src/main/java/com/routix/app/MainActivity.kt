@@ -177,7 +177,7 @@ private fun RoutixDashboard(
                         )
                     ) { Text("Open router admin page") }
                     Text(
-                        "Opens the detected gateway in your browser. ROUTIX does not collect or store router passwords.",
+                        "Opens a validated private IPv4 gateway in your browser. ROUTIX does not collect or store router passwords.",
                         color = RoutixMuted,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
