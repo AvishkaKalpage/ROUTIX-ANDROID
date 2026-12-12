@@ -1,0 +1,127 @@
+package com.routix.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val RoutixBackground = Color(0xFF090D14)
+private val RoutixSurface = Color(0xFF121A26)
+private val RoutixBlue = Color(0xFF3978F6)
+private val RoutixMuted = Color(0xFF8B98AA)
+private val RoutixText = Color(0xFFF3F6FC)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = RoutixBlue,
+                    background = RoutixBackground,
+                    surface = RoutixSurface,
+                    onPrimary = Color.White,
+                    onBackground = RoutixText,
+                    onSurface = RoutixText
+                )
+            ) { RoutixDashboard() }
+        }
+    }
+}
+
+@Composable
+private fun RoutixDashboard() {
+    Surface(modifier = Modifier.fillMaxSize(), color = RoutixBackground) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("ROUTIX", color = RoutixText, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("HOME NETWORK CONTROL", color = RoutixMuted, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                }
+                Text(
+                    "LOCAL",
+                    color = Color(0xFF83B6FF),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.background(Color(0xFF172A46), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 7.dp)
+                )
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = RoutixSurface)
+            ) {
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("ROUTER STATUS", color = RoutixMuted, fontSize = 11.sp, letterSpacing = 1.sp)
+                    Text("Not connected", color = RoutixText, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Connect to your home Wi-Fi to begin checking router compatibility.",
+                        color = RoutixMuted,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    )
+                    Button(
+                        onClick = { },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = RoutixBlue)
+                    ) { Text("Check local network") }
+                }
+            }
+            Text("NETWORK OVERVIEW", color = RoutixMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OverviewCard("Devices", "—", "Not checked", Modifier.weight(1f))
+                OverviewCard("Wi-Fi", "—", "Not checked", Modifier.weight(1f))
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                "No router data has been read yet. ROUTIX will only show information confirmed by your router.",
+                color = RoutixMuted,
+                fontSize = 12.sp,
+                lineHeight = 18.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun OverviewCard(title: String, value: String, detail: String, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = RoutixSurface)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(title, color = RoutixMuted, fontSize = 12.sp)
+            Text(value, color = RoutixText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(detail, color = RoutixMuted, fontSize = 11.sp)
+        }
+    }
+}
