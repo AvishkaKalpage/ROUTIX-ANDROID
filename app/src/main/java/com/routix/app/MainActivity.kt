@@ -31,6 +31,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,6 +122,9 @@ private fun RoutixDashboard(
     var result by remember {
         mutableStateOf(NetworkCheckResult("Not checked", "Check your current connection to identify the local network gateway."))
     }
+    var probeSummary by remember { mutableStateOf("Not tested") }
+    var probing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     Surface(modifier = Modifier.fillMaxSize(), color = RoutixBackground) {
         Column(
@@ -192,9 +199,46 @@ private fun RoutixDashboard(
                     DetailCard("Interface", result.interfaceName, Modifier.weight(1f))
                 }
             }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = RoutixSurface)
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("ROUTER SERVICE CHECK", color = RoutixMuted, fontSize = 11.sp, letterSpacing = 1.sp)
+                    Text(probeSummary, color = RoutixText, fontSize = 14.sp, lineHeight = 20.sp)
+                    Button(
+                        onClick = {
+                            val target = result.gateway
+                            probing = true
+                            probeSummary = "Checking common router admin ports…"
+                            scope.launch {
+                                val ports = withContext(Dispatchers.IO) { probeRouterAdminPorts(target) }
+                                val open = ports.filter { it.reachable }.map { it.port }
+                                probeSummary = when {
+                                    ports.isEmpty() -> "No valid private Wi-Fi gateway. Check the local network first."
+                                    open.isEmpty() -> "No response on the tested admin ports (80, 443, 8080, 8443). The router may use another port or block local probes."
+                                    else -> "TCP connection accepted on: " + open.joinToString(", ") + ". This confirms reachability only, not API compatibility."
+                                }
+                                probing = false
+                            }
+                        },
+                        enabled = !probing && routerAdminUrl(result.gateway) != null,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = RoutixBlue)
+                    ) { Text(if (probing) "Checking…" else "Test router services") }
+                    Text(
+                        "Read-only TCP reachability test for common admin ports. No login, passwords, settings, or router data are accessed.",
+                        color = RoutixMuted,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(1.dp))
             Text(
-                "Gateway detection is read-only. It does not log in to the router or change any settings.",
+                "Gateway detection and port checks are read-only. They do not log in to the router or change any settings.",
                 color = RoutixMuted,
                 fontSize = 12.sp,
                 lineHeight = 18.sp
