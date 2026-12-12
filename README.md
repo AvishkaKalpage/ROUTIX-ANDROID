@@ -22,7 +22,7 @@ ROUTIX is a native Android companion for compatible home routers, beginning with
 - Native Android application module and dark dashboard.
 - Read-only detection of the active network, IPv4 default gateway, phone IPv4 address, and interface name.
 - Mobile-network gateways are never labelled as router gateways.
-- A validated gateway can be opened in the phone's browser; ROUTIX does not collect or store router credentials.
+- A validated RFC 1918 private IPv4 gateway can be opened in the phone's browser; public, malformed, unavailable, and mobile-network gateways are rejected. ROUTIX does not collect or store router credentials.
 - Explicit disconnected/unknown states; no simulated router data.
 - GitHub Actions workflow configured to run unit tests and upload a debug APK.
 - Router login/API compatibility and model-specific integration are not verified yet.
