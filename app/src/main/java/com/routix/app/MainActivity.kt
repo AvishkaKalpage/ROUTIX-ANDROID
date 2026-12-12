@@ -1,9 +1,13 @@
 package com.routix.app
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.Uri
 import android.net.NetworkCapabilities
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -58,8 +62,21 @@ class MainActivity : ComponentActivity() {
                     onBackground = RoutixText,
                     onSurface = RoutixText
                 )
-            ) { RoutixDashboard(onCheckNetwork = { inspectLocalNetwork(this) }) }
+            ) {
+                RoutixDashboard(
+                    onCheckNetwork = { inspectLocalNetwork(this) },
+                    onOpenRouter = { url -> openRouterAdminPage(this, url) }
+                )
+            }
         }
+    }
+}
+
+private fun openRouterAdminPage(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No browser app is available.", Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -94,7 +111,10 @@ private fun inspectLocalNetwork(context: Context): NetworkCheckResult {
 }
 
 @Composable
-private fun RoutixDashboard(onCheckNetwork: () -> NetworkCheckResult) {
+private fun RoutixDashboard(
+    onCheckNetwork: () -> NetworkCheckResult,
+    onOpenRouter: (String) -> Unit
+) {
     var result by remember {
         mutableStateOf(NetworkCheckResult("Not checked", "Check your current connection to identify the local network gateway."))
     }
@@ -144,6 +164,24 @@ private fun RoutixDashboard(onCheckNetwork: () -> NetworkCheckResult) {
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = RoutixBlue)
                     ) { Text("Check local network") }
+                    Button(
+                        onClick = {
+                            routerAdminUrl(result.gateway)?.let(onOpenRouter)
+                        },
+                        enabled = routerAdminUrl(result.gateway) != null,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF24344D),
+                            disabledContainerColor = Color(0xFF1A2330)
+                        )
+                    ) { Text("Open router admin page") }
+                    Text(
+                        "Opens the detected gateway in your browser. ROUTIX does not collect or store router passwords.",
+                        color = RoutixMuted,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
                 }
             }
             Text("LOCAL NETWORK DETAILS", color = RoutixMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
