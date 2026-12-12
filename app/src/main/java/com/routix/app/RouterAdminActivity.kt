@@ -178,15 +178,31 @@ class RouterAdminActivity : Activity() {
                   .filter(s => !s.src).map(s => ({path: '<inline>', text: s.textContent || ''}));
                 const sources = inlineScripts.slice();
                 const fetchResults = [];
-                for (const path of scriptUrls) {
-                  try {
-                    const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store' });
-                    fetchResults.push({path, status: response.status, ok: response.ok});
-                    if (response.ok) sources.push({path, text: await response.text()});
-                  } catch (error) {
-                    fetchResults.push({path, error: String(error).slice(0, 160)});
+                // Fetch scripts concurrently with a per-request timeout so a stalled
+                // router resource cannot leave the inspector stuck forever.
+                let nextScript = 0;
+                const workerCount = Math.min(12, scriptUrls.length);
+                const workers = Array.from({length: workerCount}, async () => {
+                  while (nextScript < scriptUrls.length) {
+                    const path = scriptUrls[nextScript++];
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 5000);
+                    try {
+                      const response = await fetch(path, {
+                        credentials: 'same-origin',
+                        cache: 'no-store',
+                        signal: controller.signal
+                      });
+                      fetchResults.push({path, status: response.status, ok: response.ok});
+                      if (response.ok) sources.push({path, text: await response.text()});
+                    } catch (error) {
+                      fetchResults.push({path, error: String(error).slice(0, 160)});
+                    } finally {
+                      clearTimeout(timeoutId);
+                    }
                   }
-                }
+                });
+                await Promise.all(workers);
                 const candidates = new Set();
                 const apiCallSites = [];
                 const routePattern = /["'`]((?:\/|\.\/)(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]*(?:api|goform|cgi|reqproc|action|ajax|device|client|wifi|wlan|status|login)[A-Za-z0-9_.\/-]*)["'`]/ig;
