@@ -34,6 +34,7 @@ class RouterAdminActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var status: TextView
     private lateinit var inspectButton: Button
+    private lateinit var devicesButton: Button
     private var gatewayHost: String = ""
     private var pageLoaded = false
 
@@ -68,6 +69,11 @@ class RouterAdminActivity : Activity() {
             setPadding(0, 0, 0, 8)
         }
         val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        devicesButton = Button(this).apply {
+            text = "Show connected devices"
+            isEnabled = false
+            setOnClickListener { readVisibleConnectedDevices() }
+        }
         inspectButton = Button(this).apply {
             text = "Inspect page structure (read-only)"
             isEnabled = false
@@ -76,6 +82,7 @@ class RouterAdminActivity : Activity() {
         root.addView(heading)
         root.addView(status)
         root.addView(progress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 6))
+        root.addView(devicesButton)
         root.addView(inspectButton)
 
         webView = WebView(this)
@@ -113,6 +120,7 @@ class RouterAdminActivity : Activity() {
                     "Navigation blocked: this page is outside the detected router."
                 }
                 inspectButton.isEnabled = pageLoaded
+                devicesButton.isEnabled = pageLoaded
             }
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
@@ -154,8 +162,17 @@ class RouterAdminActivity : Activity() {
         fun onInspectionError(message: String) {
             runOnUiThread {
                 inspectButton.isEnabled = pageLoaded
+                devicesButton.isEnabled = pageLoaded
                 status.text = "Inspector error: $message"
                 showInspection("""{"error": "$message"}""")
+            }
+        }
+
+        @JavascriptInterface
+        fun onConnectedDevicesResult(data: String) {
+            runOnUiThread {
+                devicesButton.isEnabled = pageLoaded
+                showConnectedDevices(data)
             }
         }
     }
@@ -235,6 +252,84 @@ class RouterAdminActivity : Activity() {
             })();
         """.trimIndent()
         webView.evaluateJavascript(monitor, null)
+    }
+
+
+    // Reads only the already-rendered Connected Devices table from the
+    // authenticated router WebView. No credentials or session data are read.
+    private fun readVisibleConnectedDevices() {
+        if (!pageLoaded) return
+        devicesButton.isEnabled = false
+        status.text = "Reading visible connected-device list…"
+        val script = """
+            (function() {
+              try {
+                const visible = el => !!(el && el.getClientRects().length &&
+                  getComputedStyle(el).display !== 'none' &&
+                  getComputedStyle(el).visibility !== 'hidden');
+                const tables = Array.from(document.querySelectorAll('table')).filter(visible);
+                const devices = [];
+                for (const table of tables) {
+                  const rows = Array.from(table.querySelectorAll('tr')).filter(visible);
+                  if (!rows.length) continue;
+                  const headers = Array.from(rows[0].querySelectorAll('th,td'))
+                    .map(c => (c.innerText || c.textContent || '').trim().toLowerCase());
+                  const hostIndex = headers.findIndex(x => x.includes('host name'));
+                  const ipIndex = headers.findIndex(x => x.includes('ip address'));
+                  const macIndex = headers.findIndex(x => x.includes('mac address'));
+                  const ssidIndex = headers.findIndex(x => x === 'ssid');
+                  if (hostIndex < 0 || ipIndex < 0 || macIndex < 0) continue;
+                  for (const row of rows.slice(1)) {
+                    const cells = Array.from(row.querySelectorAll('td,th'))
+                      .map(c => (c.innerText || c.textContent || '').trim());
+                    const host = cells[hostIndex] || 'Unknown device';
+                    const ip = cells[ipIndex] || '';
+                    const mac = cells[macIndex] || '';
+                    const ssid = ssidIndex >= 0 ? (cells[ssidIndex] || '') : '';
+                    if (ip || mac || (host && host !== 'No data')) devices.push({host, ip, mac, ssid});
+                  }
+                }
+                window.RoutixBridge.onConnectedDevicesResult(JSON.stringify(devices.slice(0, 64)));
+              } catch (e) {
+                window.RoutixBridge.onConnectedDevicesResult('[]');
+              }
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
+    }
+
+    private fun showConnectedDevices(data: String) {
+        val devices = try {
+            val array = org.json.JSONArray(data)
+            (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                listOf(
+                    item.optString("host", "Unknown device"),
+                    item.optString("ip", ""),
+                    item.optString("mac", ""),
+                    item.optString("ssid", "")
+                )
+            }
+        } catch (_: Exception) { emptyList() }
+
+        status.text = "Connected-device list read from router page."
+        val message = if (devices.isEmpty()) {
+            "No devices found in the visible table. Open Device Settings → Connected Devices, then tap Show connected devices again."
+        } else {
+            devices.mapIndexed { index, item ->
+                buildString {
+                    append("${index + 1}. ${item[0]}")
+                    if (item[1].isNotBlank()) append("\nIP: ${item[1]}")
+                    if (item[2].isNotBlank()) append("\nMAC: ${item[2]}")
+                    if (item[3].isNotBlank()) append("\nWi-Fi: ${item[3]}")
+                }
+            }.joinToString("\n\n")
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Connected devices (${devices.size})")
+            .setMessage(message)
+            .setPositiveButton("Close", null)
+            .show()
     }
 
     private fun inspectPageStructure() {
