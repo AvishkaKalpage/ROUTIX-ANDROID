@@ -30,12 +30,14 @@ class RouterAdminActivity : Activity() {
     companion object {
         const val EXTRA_GATEWAY_URL = "com.routix.app.ROUTER_GATEWAY_URL"
         const val EXTRA_CONNECTED_DEVICES_JSON = "com.routix.app.CONNECTED_DEVICES_JSON"
+        const val EXTRA_ROUTER_SIGNAL_JSON = "com.routix.app.ROUTER_SIGNAL_JSON"
     }
 
     private lateinit var webView: WebView
     private lateinit var status: TextView
     private lateinit var inspectButton: Button
     private lateinit var devicesButton: Button
+    private lateinit var signalButton: Button
     private var gatewayHost: String = ""
     private var pageLoaded = false
 
@@ -75,6 +77,11 @@ class RouterAdminActivity : Activity() {
             isEnabled = false
             setOnClickListener { readVisibleConnectedDevices() }
         }
+        signalButton = Button(this).apply {
+            text = "Load signal status into dashboard"
+            isEnabled = false
+            setOnClickListener { readVisibleRouterSignal() }
+        }
         inspectButton = Button(this).apply {
             text = "Inspect page structure (read-only)"
             isEnabled = false
@@ -84,6 +91,7 @@ class RouterAdminActivity : Activity() {
         root.addView(status)
         root.addView(progress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 6))
         root.addView(devicesButton)
+        root.addView(signalButton)
         root.addView(inspectButton)
 
         webView = WebView(this)
@@ -122,6 +130,7 @@ class RouterAdminActivity : Activity() {
                 }
                 inspectButton.isEnabled = pageLoaded
                 devicesButton.isEnabled = pageLoaded
+                signalButton.isEnabled = pageLoaded
             }
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
@@ -170,6 +179,23 @@ class RouterAdminActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun onRouterSignalResult(data: String) {
+            runOnUiThread {
+                val safePayload = try {
+                    org.json.JSONArray(data).let { array ->
+                        if (array.length() > 16) "[]" else array.toString()
+                    }
+                } catch (_: Exception) { "[]" }
+                setResult(
+                    Activity.RESULT_OK,
+                    android.content.Intent().putExtra(EXTRA_ROUTER_SIGNAL_JSON, safePayload)
+                )
+                status.text = "Router signal status sent to ROUTIX dashboard."
+                finish()
+            }
+        }
+
+        @JavascriptInterface
         fun onConnectedDevicesResult(data: String) {
             runOnUiThread {
                 val safePayload = try {
@@ -185,6 +211,44 @@ class RouterAdminActivity : Activity() {
                 finish()
             }
         }
+    }
+
+    // Reads only visible status labels/text from the current router page.
+    // It never reads form values, cookies, storage, headers, or credentials.
+    private fun readVisibleRouterSignal() {
+        if (!pageLoaded) return
+        signalButton.isEnabled = false
+        status.text = "Reading visible router signal status…"
+        val script = """
+            (function() {
+              try {
+                const visible = el => !!(el && el.getClientRects().length &&
+                  getComputedStyle(el).display !== 'none' &&
+                  getComputedStyle(el).visibility !== 'hidden');
+                const bodyText = (document.body && document.body.innerText) || '';
+                const lines = bodyText.split(/\\n+/).map(x => x.trim()).filter(Boolean);
+                const pattern = /signal|rssi|rsrp|rsrq|sinr|rscp|ecio|network\\s*type|network\\s*mode|cell\\s*id|pci|earfcn|band|4g|lte|3g|2g|operator|frequency/i;
+                const matches = [];
+                for (let i = 0; i < lines.length; i++) {
+                  if (pattern.test(lines[i])) {
+                    matches.push(lines[i].slice(0, 180));
+                    if (i + 1 < lines.length && lines[i + 1].length < 100) matches.push(lines[i + 1].slice(0, 120));
+                  }
+                }
+                const tableRows = Array.from(document.querySelectorAll('table tr,[role=\"row\"]'))
+                  .filter(visible).slice(0, 80).map(row =>
+                    Array.from(row.querySelectorAll('th,td,[role=\"gridcell\"],[role=\"columnheader\"]'))
+                      .map(cell => (cell.innerText || cell.textContent || '').trim())
+                      .filter(Boolean).join(': ')
+                  ).filter(line => pattern.test(line));
+                const result = Array.from(new Set(matches.concat(tableRows))).slice(0, 16);
+                window.RoutixBridge.onRouterSignalResult(JSON.stringify(result));
+              } catch (_) {
+                window.RoutixBridge.onRouterSignalResult('[]');
+              }
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
     }
 
     private fun installRequestMonitor() {
