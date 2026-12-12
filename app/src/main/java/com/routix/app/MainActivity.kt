@@ -75,8 +75,10 @@ private fun inspectLocalNetwork(context: Context): NetworkCheckResult {
     val linkProperties = connectivity.getLinkProperties(network)
         ?: return NetworkCheckResult("Network details unavailable", "Android has not provided local network details yet.")
 
+    // Prefer the IPv4 default route: IPv6 link-local gateways are not the
+    // router address most users need for the local admin interface.
     val gateway = linkProperties.routes
-        .firstOrNull { it.isDefaultRoute && it.gateway != null }
+        .firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }
         ?.gateway?.hostAddress ?: "—"
 
     val localIp = linkProperties.linkAddresses
