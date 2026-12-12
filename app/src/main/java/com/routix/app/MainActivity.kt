@@ -197,7 +197,7 @@ private fun RoutixDashboard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF24344D))
-                    ) { Text("Open secure in-app router login") }
+                    ) { Text("Open in-app router login") }
                     Text(
                         "The in-app page stays on your detected private router. Enter credentials only in the router page; ROUTIX does not read or store them.",
                         color = RoutixMuted,
