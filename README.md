@@ -17,12 +17,15 @@ ROUTIX is a native Android companion for compatible home routers, beginning with
 - Gradle Kotlin DSL
 - JDK 17, Android SDK 35, minimum Android API 26
 
-## Current milestone: project foundation
+## Current milestone: local network discovery
 
-- Native Android application module and initial dark dashboard.
+- Native Android application module and dark dashboard.
+- Read-only detection of the active network, IPv4 default gateway, phone IPv4 address, and interface name.
+- Mobile-network gateways are never labelled as router gateways.
+- A validated gateway can be opened in the phone's browser; ROUTIX does not collect or store router credentials.
 - Explicit disconnected/unknown states; no simulated router data.
-- GitHub Actions workflow to build and upload a debug APK.
-- Router discovery and model-specific integration are not implemented yet.
+- GitHub Actions workflow configured to run unit tests and upload a debug APK.
+- Router login/API compatibility and model-specific integration are not verified yet.
 
 ## Build
 
@@ -30,8 +33,8 @@ The GitHub Actions workflow builds the debug APK with Gradle 8.11.1 and JDK 17. 
 
 ## Next engineering milestones
 
-1. Verify the CI build and resolve any build errors.
-2. Detect the active Wi-Fi/network and determine the local gateway without requesting unnecessary permissions.
+1. Verify the latest Android build and unit tests in GitHub Actions.
+2. Test gateway detection on the target SLT Wi-Fi connection.
 3. Identify the router's reachable management interface and supported capabilities.
 4. Add read-only integration for a confirmed router model before implementing settings changes.
 
@@ -40,8 +43,9 @@ Router features depend on the exact model, firmware, local admin interface/API, 
 
 ## Quality checks
 
-- Network status unit tests cover Wi-Fi gateway detection, missing gateway, non-Wi-Fi connections, and unavailable values.
-- CI runs unit tests before assembling the debug APK.
+- Unit tests cover Wi-Fi gateway detection, missing gateways, non-Wi-Fi connections, unavailable values, and IPv4 router-page URL validation.
+- The CI workflow is configured to run unit tests before assembling the debug APK.
+- The pure Kotlin network and URL-validation logic was manually compiled and checked locally; a current full Android/Gradle CI run is still pending.
 
 Run the focused unit tests locally with:
 
