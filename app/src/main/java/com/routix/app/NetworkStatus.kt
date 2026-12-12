@@ -30,3 +30,14 @@ internal fun buildNetworkCheckResult(
         gateway, localIp, interfaceName
     )
 }
+
+internal fun routerAdminUrl(gateway: String): String? {
+    val octets = gateway.split(".")
+    if (octets.size != 4) return null
+    val values = octets.map { octet ->
+        if (octet.isEmpty() || octet.any { !it.isDigit() }) return null
+        octet.toIntOrNull()?.takeIf { it in 0..255 } ?: return null
+    }
+    if (values.all { it == 0 }) return null
+    return "http://$gateway/"
+}
