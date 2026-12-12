@@ -175,6 +175,14 @@ class RouterAdminActivity : Activity() {
                   const u = new URL(url, location.href);
                   if (u.origin !== location.origin || window.__routixCapturedRequests.length >= 100) return;
                   const item = {method: String(method || 'GET').toUpperCase(), path: u.pathname, fields: [], hints: {}};
+                  // Router firmware sends many read-only commands as GET query parameters.
+                  // Capture only an explicit allowlist; never store arbitrary query values.
+                  for (const [k, v] of u.searchParams.entries()) {
+                    if (safeKeys.has(k) && !secretKey.test(k)) {
+                      item.fields.push(k);
+                      if (k === 'cmd' || k === 'goformId') item.hints[k] = String(v).slice(0, 100);
+                    }
+                  }
                   let params = new URLSearchParams();
                   if (typeof body === 'string') {
                     try {
