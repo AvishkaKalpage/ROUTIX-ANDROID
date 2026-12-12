@@ -43,6 +43,13 @@ class NetworkStatusTest {
         assertEquals(null, routerAdminUrl("192.168.1.999"))
         assertEquals(null, routerAdminUrl("fe80::1"))
         assertEquals(null, routerAdminUrl("0.0.0.0"))
+        assertEquals(null, routerAdminUrl("8.8.8.8"))
+        assertEquals(null, routerAdminUrl("127.0.0.1"))
+        assertEquals(null, routerAdminUrl("169.254.1.1"))
+        assertEquals(null, routerAdminUrl("224.0.0.1"))
+        assertEquals("http://10.0.0.1/", routerAdminUrl("10.0.0.1"))
+        assertEquals("http://172.16.0.1/", routerAdminUrl("172.16.0.1"))
+        assertEquals("http://192.168.8.1/", routerAdminUrl("192.168.8.1"))
     }
 
     @Test
