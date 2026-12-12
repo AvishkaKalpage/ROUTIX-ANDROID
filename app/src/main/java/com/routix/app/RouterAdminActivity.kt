@@ -106,6 +106,7 @@ class RouterAdminActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 pageLoaded = isAllowedRouterUrl(Uri.parse(url))
+                if (pageLoaded) installRequestMonitor()
                 status.text = if (pageLoaded) {
                     "Connected to local router • Login stays inside ROUTIX"
                 } else {
@@ -157,6 +158,75 @@ class RouterAdminActivity : Activity() {
                 showInspection("""{"error": "$message"}""")
             }
         }
+    }
+
+    private fun installRequestMonitor() {
+        // Same-origin request metadata only; never record headers, cookies,
+        // response bodies, passwords, CSRF values, or authentication tokens.
+        val monitor = """
+            (function() {
+              if (window.__routixMonitorInstalled) return;
+              window.__routixMonitorInstalled = true;
+              window.__routixCapturedRequests = [];
+              const safeKeys = new Set(['cmd', 'goformId', 'isTest', 'page', 'limit', 'offset']);
+              const secretKey = /pass|pwd|cookie|token|csrf|auth|session|key|secret/i;
+              function record(method, url, body) {
+                try {
+                  const u = new URL(url, location.href);
+                  if (u.origin !== location.origin || window.__routixCapturedRequests.length >= 100) return;
+                  const item = {method: String(method || 'GET').toUpperCase(), path: u.pathname, fields: [], hints: {}};
+                  let params = new URLSearchParams();
+                  if (typeof body === 'string') {
+                    try {
+                      const parsed = JSON.parse(body);
+                      if (parsed && typeof parsed === 'object') {
+                        Object.keys(parsed).forEach(k => {
+                          if (safeKeys.has(k) && !secretKey.test(k)) {
+                            item.fields.push(k);
+                            if (k === 'cmd' || k === 'goformId') item.hints[k] = String(parsed[k]).slice(0, 100);
+                          }
+                        });
+                      }
+                    } catch (_) { params = new URLSearchParams(body); }
+                  } else if (body instanceof URLSearchParams) {
+                    params = body;
+                  } else if (body instanceof FormData) {
+                    for (const [k] of body.entries()) {
+                      if (safeKeys.has(k) && !secretKey.test(k)) item.fields.push(k);
+                    }
+                  }
+                  for (const [k, v] of params.entries()) {
+                    if (safeKeys.has(k) && !secretKey.test(k)) {
+                      item.fields.push(k);
+                      if (k === 'cmd' || k === 'goformId') item.hints[k] = String(v).slice(0, 100);
+                    }
+                  }
+                  item.fields = Array.from(new Set(item.fields)).slice(0, 20);
+                  window.__routixCapturedRequests.push(item);
+                } catch (_) {}
+              }
+              const originalFetch = window.fetch;
+              if (originalFetch) {
+                window.fetch = function(input, init) {
+                  const url = input && input.url ? input.url : input;
+                  record((init && init.method) || (input && input.method) || 'GET', url, init && init.body);
+                  return originalFetch.apply(this, arguments);
+                };
+              }
+              const originalOpen = XMLHttpRequest.prototype.open;
+              const originalSend = XMLHttpRequest.prototype.send;
+              XMLHttpRequest.prototype.open = function(method, url) {
+                this.__routixMethod = method;
+                this.__routixUrl = url;
+                return originalOpen.apply(this, arguments);
+              };
+              XMLHttpRequest.prototype.send = function(body) {
+                record(this.__routixMethod, this.__routixUrl, body);
+                return originalSend.apply(this, arguments);
+              };
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(monitor, null)
     }
 
     private fun inspectPageStructure() {
@@ -264,6 +334,7 @@ class RouterAdminActivity : Activity() {
                   })),
                   visibleTables,
                   visibleText,
+                  capturedRequests: (window.__routixCapturedRequests || []).slice(-100),
                   sameOriginResources: performance.getEntriesByType('resource')
                     .map(e => cleanPath(e.name)).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i),
                   possibleApiRoutes: Array.from(candidates).slice(0, 100),
