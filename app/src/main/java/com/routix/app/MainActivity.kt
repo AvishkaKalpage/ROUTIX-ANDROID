@@ -69,11 +69,18 @@ class MainActivity : ComponentActivity() {
             ) {
                 RoutixDashboard(
                     onCheckNetwork = { inspectLocalNetwork(this) },
-                    onOpenRouter = { url -> openRouterAdminPage(this, url) }
+                    onOpenRouter = { url -> openRouterAdminPage(this, url) },
+                    onOpenRouterInApp = { gateway -> openRouterAdminInApp(this, gateway) }
                 )
             }
         }
     }
+}
+
+private fun openRouterAdminInApp(context: Context, gateway: String) {
+    val validUrl = routerAdminUrl(gateway) ?: return
+    val intent = Intent(context, RouterAdminActivity::class.java).putExtra(RouterAdminActivity.EXTRA_GATEWAY_URL, validUrl)
+    context.startActivity(intent)
 }
 
 private fun openRouterAdminPage(context: Context, url: String) {
@@ -117,7 +124,8 @@ private fun inspectLocalNetwork(context: Context): NetworkCheckResult {
 @Composable
 private fun RoutixDashboard(
     onCheckNetwork: () -> NetworkCheckResult,
-    onOpenRouter: (String) -> Unit
+    onOpenRouter: (String) -> Unit,
+    onOpenRouterInApp: (String) -> Unit
 ) {
     var result by remember {
         mutableStateOf(NetworkCheckResult("Not checked", "Check your current connection to identify the local network gateway."))
@@ -183,8 +191,15 @@ private fun RoutixDashboard(
                             disabledContainerColor = Color(0xFF1A2330)
                         )
                     ) { Text("Open router admin page") }
+                    Button(
+                        onClick = { onOpenRouterInApp(result.gateway) },
+                        enabled = routerAdminUrl(result.gateway) != null,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF24344D))
+                    ) { Text("Open secure in-app router login") }
                     Text(
-                        "Opens a validated private IPv4 gateway in your browser. ROUTIX does not collect or store router passwords.",
+                        "The in-app page stays on your detected private router. Enter credentials only in the router page; ROUTIX does not read or store them.",
                         color = RoutixMuted,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
