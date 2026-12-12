@@ -226,11 +226,14 @@ class RouterAdminActivity : Activity() {
                       if (keys.length) keyBlocks.push(keys.slice(0, 30));
                     }
                     const functionMatch = source.slice(Math.max(0, start - 500), start).match(/(?:function\s+([\w$]+)|([\w$]+)\s*[:=]\s*function)\s*\(/);
+                    const commandHints = Array.from(context.matchAll(/(?:cmd|goformId)\s*[:=]\s*(['"])([^'"]{1,100})\1/ig))
+                      .map(x => ({field: /goformId/i.test(x[0]) ? 'goformId' : 'cmd', value: x[2]}));
                     apiCallSites.push({
                       source: item.path,
                       endpoint: match[0].toLowerCase().includes('proc_post') ? '/reqproc/proc_post' : '/reqproc/proc_get',
                       functionName: functionMatch ? (functionMatch[1] || functionMatch[2]) : null,
-                      requestObjectKeys: keyBlocks
+                      requestObjectKeys: keyBlocks,
+                      commandHints
                     });
                   }
                 }
