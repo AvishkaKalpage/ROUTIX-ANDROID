@@ -32,7 +32,8 @@ class NetworkStatusTest {
         val result = buildNetworkCheckResult(false, "10.0.0.1", "10.0.0.8", "rmnet_data0")
 
         assertEquals("Wi-Fi not connected", result.headline)
-        assertEquals("10.0.0.1", result.gateway)
+        // A mobile-network gateway must never be presented as the router gateway.
+        assertEquals("—", result.gateway)
     }
 
     @Test
