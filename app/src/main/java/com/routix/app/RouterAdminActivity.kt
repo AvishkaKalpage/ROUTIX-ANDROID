@@ -138,34 +138,58 @@ class RouterAdminActivity : Activity() {
 
     private fun inspectPageStructure() {
         if (!pageLoaded) return
-        // Collects only same-origin paths and methods. No form values, input
-        // values, cookies, localStorage, tokens, or page text are read.
+        // Read only same-origin script source to discover route strings.
+        // Never read form values, page text, cookies, storage, or credentials.
         val script = """
-            (function() {
+            (async function() {
               const cleanPath = (value) => {
                 try {
                   const u = new URL(value, location.href);
                   return u.origin === location.origin ? u.pathname : null;
                 } catch (_) { return null; }
               };
+              const scriptUrls = Array.from(document.scripts)
+                .map(s => s.src ? cleanPath(s.src) : null).filter(Boolean);
+              const inlineScripts = Array.from(document.scripts)
+                .filter(s => !s.src).map(s => s.textContent || '');
+              const sources = inlineScripts.slice();
+              for (const path of scriptUrls) {
+                try {
+                  const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store' });
+                  if (response.ok) sources.push(await response.text());
+                } catch (_) {}
+              }
+              const candidates = new Set();
+              const routePattern = /["'`]((?:\/|\.\/)(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]*(?:api|goform|cgi|reqproc|action|ajax|device|client|wifi|wlan|status|login)[A-Za-z0-9_./-]*)["'`]/ig;
+              for (const source of sources) {
+                let match;
+                while ((match = routePattern.exec(source)) !== null) {
+                  const path = cleanPath(match[1]);
+                  if (path && path.length < 180) candidates.add(path);
+                }
+              }
               return JSON.stringify({
                 title: document.title,
                 host: location.host,
-                scripts: Array.from(document.scripts).map(s => cleanPath(s.src)).filter(Boolean),
+                scripts: scriptUrls,
                 forms: Array.from(document.forms).map(f => ({
                   action: cleanPath(f.action), method: (f.method || 'get').toUpperCase()
                 })),
                 sameOriginResources: performance.getEntriesByType('resource')
-                  .map(e => cleanPath(e.name)).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i)
+                  .map(e => cleanPath(e.name)).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i),
+                possibleApiRoutes: Array.from(candidates).slice(0, 100)
               });
             })();
         """.trimIndent()
+        status.text = "Inspecting same-origin page scripts for route names only…"
+        inspectButton.isEnabled = false
         webView.evaluateJavascript(script) { result ->
+            inspectButton.isEnabled = pageLoaded
             val decoded = try {
                 org.json.JSONTokener(result).nextValue() as? String ?: result
             } catch (_: Exception) { result }
-            status.text = "Read-only page structure captured locally. No credentials or tokens were read."
-            Toast.makeText(this, "Page structure inspected", Toast.LENGTH_SHORT).show()
+            status.text = "Read-only route scan complete. Only URL paths were collected."
+            Toast.makeText(this, "Router routes inspected", Toast.LENGTH_SHORT).show()
             showInspection(decoded)
         }
     }
