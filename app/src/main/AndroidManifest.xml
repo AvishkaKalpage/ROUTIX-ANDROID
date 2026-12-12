@@ -5,9 +5,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:label="ROUTIX"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".RouterAdminActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">
