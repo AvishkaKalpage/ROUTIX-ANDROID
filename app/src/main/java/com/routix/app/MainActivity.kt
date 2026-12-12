@@ -43,14 +43,6 @@ private val RoutixBlue = Color(0xFF3978F6)
 private val RoutixMuted = Color(0xFF8B98AA)
 private val RoutixText = Color(0xFFF3F6FC)
 
-private data class NetworkCheckResult(
-    val headline: String,
-    val detail: String,
-    val gateway: String = "—",
-    val localIp: String = "—",
-    val interfaceName: String = "—"
-)
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,23 +86,7 @@ private fun inspectLocalNetwork(context: Context): NetworkCheckResult {
 
     val interfaceName = linkProperties.interfaceName ?: "—"
 
-    return when {
-        !isWifi -> NetworkCheckResult(
-            "Wi-Fi not connected",
-            "A network connection is active, but it is not Wi-Fi. Connect to your home router's Wi-Fi to continue.",
-            gateway, localIp, interfaceName
-        )
-        gateway == "—" -> NetworkCheckResult(
-            "Wi-Fi found; gateway unavailable",
-            "Your phone is on Wi-Fi, but Android did not report a default gateway.",
-            gateway, localIp, interfaceName
-        )
-        else -> NetworkCheckResult(
-            "Local router gateway detected",
-            "Gateway reported by Android for this Wi-Fi connection. Router login/API compatibility has not been tested yet.",
-            gateway, localIp, interfaceName
-        )
-    }
+    return buildNetworkCheckResult(isWifi, gateway, localIp, interfaceName)
 }
 
 @Composable
