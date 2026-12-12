@@ -42,3 +42,9 @@ Router features depend on the exact model, firmware, local admin interface/API, 
 
 - Network status unit tests cover Wi-Fi gateway detection, missing gateway, non-Wi-Fi connections, and unavailable values.
 - CI runs unit tests before assembling the debug APK.
+
+Run the focused unit tests locally with:
+
+```bash
+gradle --no-daemon :app:testDebugUnitTest
+```
