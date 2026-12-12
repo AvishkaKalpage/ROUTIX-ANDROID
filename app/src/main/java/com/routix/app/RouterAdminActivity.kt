@@ -29,6 +29,7 @@ import java.io.ByteArrayInputStream
 class RouterAdminActivity : Activity() {
     companion object {
         const val EXTRA_GATEWAY_URL = "com.routix.app.ROUTER_GATEWAY_URL"
+        const val EXTRA_CONNECTED_DEVICES_JSON = "com.routix.app.CONNECTED_DEVICES_JSON"
     }
 
     private lateinit var webView: WebView
@@ -70,7 +71,7 @@ class RouterAdminActivity : Activity() {
         }
         val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         devicesButton = Button(this).apply {
-            text = "Show connected devices"
+            text = "Load devices into dashboard"
             isEnabled = false
             setOnClickListener { readVisibleConnectedDevices() }
         }
@@ -171,8 +172,17 @@ class RouterAdminActivity : Activity() {
         @JavascriptInterface
         fun onConnectedDevicesResult(data: String) {
             runOnUiThread {
-                devicesButton.isEnabled = pageLoaded
-                showConnectedDevices(data)
+                val safePayload = try {
+                    org.json.JSONArray(data).let { array ->
+                        if (array.length() > 64) "[]" else array.toString()
+                    }
+                } catch (_: Exception) { "[]" }
+                setResult(
+                    Activity.RESULT_OK,
+                    android.content.Intent().putExtra(EXTRA_CONNECTED_DEVICES_JSON, safePayload)
+                )
+                status.text = "Connected devices sent to ROUTIX dashboard."
+                finish()
             }
         }
     }
@@ -296,40 +306,6 @@ class RouterAdminActivity : Activity() {
             })();
         """.trimIndent()
         webView.evaluateJavascript(script, null)
-    }
-
-    private fun showConnectedDevices(data: String) {
-        val devices = try {
-            val array = org.json.JSONArray(data)
-            (0 until array.length()).map { index ->
-                val item = array.getJSONObject(index)
-                listOf(
-                    item.optString("host", "Unknown device"),
-                    item.optString("ip", ""),
-                    item.optString("mac", ""),
-                    item.optString("ssid", "")
-                )
-            }
-        } catch (_: Exception) { emptyList() }
-
-        status.text = "Connected-device list read from router page."
-        val message = if (devices.isEmpty()) {
-            "No devices found in the visible table. Open Device Settings → Connected Devices, then tap Show connected devices again."
-        } else {
-            devices.mapIndexed { index, item ->
-                buildString {
-                    append("${index + 1}. ${item[0]}")
-                    if (item[1].isNotBlank()) append("\nIP: ${item[1]}")
-                    if (item[2].isNotBlank()) append("\nMAC: ${item[2]}")
-                    if (item[3].isNotBlank()) append("\nWi-Fi: ${item[3]}")
-                }
-            }.joinToString("\n\n")
-        }
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Connected devices (${devices.size})")
-            .setMessage(message)
-            .setPositiveButton("Close", null)
-            .show()
     }
 
     private fun inspectPageStructure() {
