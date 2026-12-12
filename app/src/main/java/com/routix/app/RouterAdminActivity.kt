@@ -237,6 +237,20 @@ class RouterAdminActivity : Activity() {
                     });
                   }
                 }
+                // Capture only rendered, visible page content. Never read input values,
+                // cookies, storage, authorization headers, or password fields.
+                const isVisible = (el) => !!(el && el.getClientRects().length &&
+                  getComputedStyle(el).visibility !== 'hidden' &&
+                  getComputedStyle(el).display !== 'none');
+                const visibleTables = Array.from(document.querySelectorAll('table,[role="grid"],.table'))
+                  .filter(isVisible).slice(0, 12).map((table, tableIndex) => ({
+                    tableIndex,
+                    rows: Array.from(table.querySelectorAll('tr,[role="row"]')).filter(isVisible)
+                      .slice(0, 35).map(row => Array.from(row.querySelectorAll('th,td,[role="gridcell"],[role="columnheader"]'))
+                        .slice(0, 10).map(cell => (cell.innerText || cell.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 180)))
+                  }));
+                const visibleText = (document.body && document.body.innerText ? document.body.innerText : '')
+                  .split('\\n').map(line => line.trim()).filter(Boolean).slice(0, 100).join('\\n').slice(0, 6000);
                 const output = {
                   title: document.title,
                   currentPath: location.pathname,
@@ -248,6 +262,8 @@ class RouterAdminActivity : Activity() {
                   forms: Array.from(document.forms).map(f => ({
                     action: cleanPath(f.action), method: (f.method || 'get').toUpperCase()
                   })),
+                  visibleTables,
+                  visibleText,
                   sameOriginResources: performance.getEntriesByType('resource')
                     .map(e => cleanPath(e.name)).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i),
                   possibleApiRoutes: Array.from(candidates).slice(0, 100),
