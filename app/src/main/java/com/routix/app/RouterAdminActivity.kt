@@ -3,6 +3,8 @@ package com.routix.app
 import android.app.Activity
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
@@ -38,6 +40,10 @@ class RouterAdminActivity : Activity() {
     private lateinit var inspectButton: Button
     private lateinit var devicesButton: Button
     private lateinit var signalButton: Button
+    private lateinit var sendSignalButton: Button
+    private val signalRefreshHandler = Handler(Looper.getMainLooper())
+    private var autoRefreshActive = false
+    private var latestSignalJson: String? = null
     private var gatewayHost: String = ""
     private var pageLoaded = false
 
@@ -78,9 +84,14 @@ class RouterAdminActivity : Activity() {
             setOnClickListener { readVisibleConnectedDevices() }
         }
         signalButton = Button(this).apply {
-            text = "Load signal status into dashboard"
+            text = "Start live signal refresh"
             isEnabled = false
-            setOnClickListener { readVisibleRouterSignal() }
+            setOnClickListener { toggleSignalAutoRefresh() }
+        }
+        sendSignalButton = Button(this).apply {
+            text = "Send latest signal to dashboard"
+            isEnabled = false
+            setOnClickListener { sendLatestSignalToDashboard() }
         }
         inspectButton = Button(this).apply {
             text = "Inspect page structure (read-only)"
@@ -92,6 +103,7 @@ class RouterAdminActivity : Activity() {
         root.addView(progress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 6))
         root.addView(devicesButton)
         root.addView(signalButton)
+        root.addView(sendSignalButton)
         root.addView(inspectButton)
 
         webView = WebView(this)
@@ -186,12 +198,13 @@ class RouterAdminActivity : Activity() {
                         if (array.length() > 16) "[]" else array.toString()
                     }
                 } catch (_: Exception) { "[]" }
-                setResult(
-                    Activity.RESULT_OK,
-                    android.content.Intent().putExtra(EXTRA_ROUTER_SIGNAL_JSON, safePayload)
-                )
-                status.text = "Router signal status sent to ROUTIX dashboard."
-                finish()
+                latestSignalJson = safePayload.takeIf { it != "[]" }
+                sendSignalButton.isEnabled = latestSignalJson != null
+                status.text = if (latestSignalJson != null) {
+                    "Live signal updated • latest values ready to send."
+                } else {
+                    "No signal labels found on this page. Open the router's Home / Network Status page."
+                }
             }
         }
 
@@ -211,6 +224,41 @@ class RouterAdminActivity : Activity() {
                 finish()
             }
         }
+    }
+
+    private fun toggleSignalAutoRefresh() {
+        if (autoRefreshActive) {
+            autoRefreshActive = false
+            signalRefreshHandler.removeCallbacks(signalRefreshRunnable)
+            signalButton.text = "Start live signal refresh"
+            status.text = "Live signal refresh paused."
+            return
+        }
+        if (!pageLoaded) return
+        autoRefreshActive = true
+        signalButton.text = "Stop live signal refresh"
+        status.text = "Live signal refresh started • updating every 5 seconds."
+        readVisibleRouterSignal()
+        signalRefreshHandler.postDelayed(signalRefreshRunnable, 5000L)
+    }
+
+    private val signalRefreshRunnable = object : Runnable {
+        override fun run() {
+            if (!autoRefreshActive || !pageLoaded || isFinishing) return
+            readVisibleRouterSignal()
+            signalRefreshHandler.postDelayed(this, 5000L)
+        }
+    }
+
+    private fun sendLatestSignalToDashboard() {
+        val payload = latestSignalJson ?: return
+        autoRefreshActive = false
+        signalRefreshHandler.removeCallbacks(signalRefreshRunnable)
+        setResult(
+            Activity.RESULT_OK,
+            android.content.Intent().putExtra(EXTRA_ROUTER_SIGNAL_JSON, payload)
+        )
+        finish()
     }
 
     // Reads only visible status labels/text from the current router page.
@@ -504,6 +552,8 @@ class RouterAdminActivity : Activity() {
     }
 
     override fun onDestroy() {
+        autoRefreshActive = false
+        signalRefreshHandler.removeCallbacksAndMessages(null)
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.loadUrl("about:blank")
