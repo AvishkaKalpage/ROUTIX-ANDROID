@@ -387,6 +387,38 @@ internal fun parseRouterSignal(payload: String): String {
 
 internal data class RouterSignalMetric(val label: String, val value: String)
 
+// Conservative LTE signal-quality guidance. Unknown/missing values stay unclassified.
+internal fun signalQuality(label: String, value: String): String? {
+    val numeric = Regex("-?\\d+(?:\\.\\d+)?").find(value)?.value?.toDoubleOrNull() ?: return null
+    return when (label.uppercase()) {
+        "RSRP", "RSCP" -> when {
+            numeric >= -80 -> "Excellent"
+            numeric >= -90 -> "Good"
+            numeric >= -100 -> "Fair"
+            else -> "Weak"
+        }
+        "RSRQ" -> when {
+            numeric >= -10 -> "Excellent"
+            numeric >= -15 -> "Good"
+            numeric >= -20 -> "Fair"
+            else -> "Weak"
+        }
+        "SINR" -> when {
+            numeric >= 20 -> "Excellent"
+            numeric >= 13 -> "Good"
+            numeric >= 0 -> "Fair"
+            else -> "Weak"
+        }
+        "RSSI" -> when {
+            numeric >= -65 -> "Excellent"
+            numeric >= -75 -> "Good"
+            numeric >= -85 -> "Fair"
+            else -> "Weak"
+        }
+        else -> null
+    }
+}
+
 internal fun parseRouterSignalMetrics(readout: String): List<RouterSignalMetric> {
     val lines = readout.lines().map { it.trim() }.filter { it.isNotBlank() }
     val specs = listOf(
@@ -443,6 +475,15 @@ private fun SignalMetricCard(metric: RouterSignalMetric, modifier: Modifier = Mo
         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(metric.label.uppercase(), color = RoutixMuted, fontSize = 10.sp, letterSpacing = 0.8.sp)
             Text(metric.value, color = RoutixText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            signalQuality(metric.label, metric.value)?.let { quality ->
+                val qualityColor = when (quality) {
+                    "Excellent" -> Color(0xFF65D69A)
+                    "Good" -> Color(0xFF83B6FF)
+                    "Fair" -> Color(0xFFFFC66D)
+                    else -> Color(0xFFFF7777)
+                }
+                Text(quality.uppercase(), color = qualityColor, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+            }
         }
     }
 }
