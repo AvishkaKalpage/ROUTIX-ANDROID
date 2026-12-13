@@ -68,6 +68,19 @@ class NetworkStatusTest {
     }
 
     @Test
+    fun classifiesLteSignalQualityWithoutGuessingUnknownMetrics() {
+        assertEquals("Excellent", signalQuality("RSRP", "-78 dBm"))
+        assertEquals("Good", signalQuality("RSRP", "-88 dBm"))
+        assertEquals("Fair", signalQuality("RSRP", "-96 dBm"))
+        assertEquals("Weak", signalQuality("RSRP", "-108 dBm"))
+        assertEquals("Excellent", signalQuality("SINR", "22 dB"))
+        assertEquals("Fair", signalQuality("SINR", "5 dB"))
+        assertEquals("Weak", signalQuality("SINR", "-2 dB"))
+        assertEquals(null, signalQuality("Band", "B3"))
+        assertEquals(null, signalQuality("RSRP", "Unavailable"))
+    }
+
+    @Test
     fun adminProbeUsesOnlyTheDocumentedCommonPorts() {
         assertEquals(listOf(80, 443, 8080, 8443), ROUTER_ADMIN_PORTS)
     }
