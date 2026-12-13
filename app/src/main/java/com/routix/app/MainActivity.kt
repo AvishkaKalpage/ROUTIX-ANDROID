@@ -130,7 +130,8 @@ class MainActivity : ComponentActivity() {
                     connectedDevices = connectedDevices,
                     devicesLoaded = devicesLoaded,
                     routerSignal = routerSignal,
-                    routerSignalHistory = routerSignalHistory
+                    routerSignalHistory = routerSignalHistory,
+                    routerSignalLastUpdated = routerSignalLastUpdated
                 )
             }
         }
@@ -189,7 +190,8 @@ private fun RoutixDashboard(
     connectedDevices: List<ConnectedDevice>,
     devicesLoaded: Boolean,
     routerSignal: String,
-    routerSignalHistory: List<SignalHistorySample>
+    routerSignalHistory: List<SignalHistorySample>,
+    routerSignalLastUpdated: String
 ) {
     var result by remember {
         mutableStateOf(NetworkCheckResult("Not checked", "Check your current connection to identify the local network gateway."))
