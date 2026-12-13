@@ -282,11 +282,17 @@ class RouterAdminActivity : Activity() {
         }
         if (!pageLoaded) return
         autoRefreshActive = true
-        openNativeDashboardWhenLiveReady = true
+        openNativeDashboardWhenLiveReady = false
         signalButton.text = "Stop live signal refresh"
-        status.text = "Starting live signal • Home Dashboard opens automatically when the first reading arrives."
+        status.text = "Live signal started • Home Dashboard is opening."
         readVisibleRouterSignal()
         signalRefreshHandler.postDelayed(signalRefreshRunnable, 5000L)
+        // Return to the existing native dashboard immediately. The authenticated
+        // router WebView stays underneath and continues pushing readings to its state.
+        val dashboardIntent = android.content.Intent(this, MainActivity::class.java).apply {
+            addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        }
+        startActivity(dashboardIntent)
     }
 
     private val signalRefreshRunnable = object : Runnable {
