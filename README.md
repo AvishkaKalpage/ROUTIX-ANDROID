@@ -17,22 +17,21 @@ ROUTIX is a native Android companion for compatible home routers, beginning with
 - Gradle Kotlin DSL
 - JDK 17, Android SDK 35, minimum Android API 26
 
-## Current milestone: local network discovery
+## Current milestone: live read-only router companion
 
-- Native Android application module and dark dashboard.
-- Read-only detection of the active network, IPv4 default gateway, phone IPv4 address, and interface name.
-- Mobile-network gateways are never labelled as router gateways.
-- A validated gateway can be opened in the phone's browser; ROUTIX does not collect or store router credentials.
-- A read-only TCP reachability check probes common router admin ports (80, 443, 8080, 8443) on the validated private gateway from an IO thread. It reports port reachability only and does not authenticate or modify router settings.
-- Explicit disconnected/unknown states; no simulated router data.
-- GitHub Actions workflow configured to run unit tests and upload a debug APK.
-- On-device testing confirmed the SLT-Mobitel 4G LTE admin page is reachable at the detected private gateway after the user signs in through the external browser.
-- Observed admin UI reports firmware `S20_1.13.4` and exposes Home, Quick Settings, Device Settings, Firewall, and System Settings sections. The exact hardware model and API endpoints are not yet independently verified.
-- The Device Settings UI exposes connected Wi-Fi devices, DHCP, PIN management, static IP/routing, DDNS, cell locking, backup data, internet/statistics, and Wi-Fi settings. The Static Routing Table was observed empty in the user's current router session. These are observed menu capabilities only; ROUTIX does not yet read or change them.
-- The Statistics Settings page is labelled Data Management; its control was observed Disabled and the page warns that usage is approximate and actual usage should be checked with the network operator. ROUTIX has not enabled or modified this setting.
-- The Wi-Fi Settings page exposes a Wi-Fi Switch (observed Enabled), SSID Settings, WPS Settings, MAC Filter, and Advanced Settings. The screenshot confirms menu availability only; ROUTIX has not changed any wireless setting.
-- A separate router compatibility investigation records the observed SLT admin UI, related public documentation, API research caveats, and the next safe verification gates (`docs/ROUTER_COMPATIBILITY.md`).
-- No router credentials, session tokens, IMEI, IMSI, MAC addresses, or WAN identifiers are stored in the repository.
+- Native Android dashboard with dark ROUTIX styling.
+- Read-only detection of the active Wi-Fi network, IPv4 gateway, phone IPv4 address, and interface name. Mobile-network gateways are never labelled as router gateways.
+- Validated private gateway navigation and read-only TCP reachability checks for common admin ports (80, 443, 8080, 8443).
+- In-app router WebView stays restricted to the detected private router host. The user signs in manually; credentials remain in the WebView session and are not read or stored by ROUTIX.
+- Connected-device list can be copied from the currently visible authenticated router table into the native dashboard (host name, IP, MAC, SSID).
+- Live signal reader samples visible router status text every five seconds and updates the native dashboard while the authenticated router WebView remains alive.
+- Signal metric cards parse available RSRP, RSRQ, SINR, RSSI, RSCP, Ec/Io, network type, band, cell ID, PCI, EARFCN, and operator values. Missing values are not fabricated.
+- Signal quality labels and the combined radio-health summary are based only on available numeric radio metrics; they are not a speed test or a guarantee of throughput.
+- A rolling 60-sample (approximately five-minute) history chart tracks available RSRP and SINR readings.
+- Router compatibility investigation remains in `docs/ROUTER_COMPATIBILITY.md`. The observed SLT-Mobitel firmware is `S20_1.13.4`; exact hardware model and stable API contracts are not yet independently verified.
+- The admin UI exposes DHCP, PIN management, static IP/routing, DDNS, cell locking, backup data, internet/statistics, Wi-Fi, firewall, and system menus. These are observed menu capabilities only; ROUTIX does not change router settings.
+- The router's Data Management control was observed disabled and warns that usage is approximate. ROUTIX has not enabled or modified it.
+- No router credentials, session tokens, IMEI, IMSI, MAC addresses, or WAN identifiers are committed to the repository.
 
 ## Build
 
@@ -40,12 +39,11 @@ The GitHub Actions workflow builds the debug APK with Gradle 8.11.1 and JDK 17. 
 
 ## Next engineering milestones
 
-1. Verify the latest Android build and unit tests in GitHub Actions.
-2. Test gateway detection on the target SLT Wi-Fi connection.
-3. Identify the router's reachable management interface and supported capabilities.
-4. Add read-only integration for a confirmed router model before implementing settings changes.
+1. Improve compatibility handling and clear unsupported/unknown states for the observed firmware.
+2. Verify any additional read-only router data against the authenticated UI before exposing it.
+3. Only add settings controls after the exact request format, confirmation flow, and safe rollback behavior are verified for the target hardware and firmware.
 
-Router features depend on the exact model, firmware, local admin interface/API, and network permissions. A feature will remain unavailable until support is verified.
+Router features depend on the exact model, firmware, local admin interface/API, and network permissions. A feature remains unavailable until support is verified; ROUTIX must not guess API commands or expose unverified controls.
 
 
 ## Quality checks
