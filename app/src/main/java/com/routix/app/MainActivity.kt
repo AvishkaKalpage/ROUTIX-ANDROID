@@ -277,15 +277,39 @@ private fun RoutixDashboard(
                 }
             }
             if (routerSignal.isNotBlank()) {
+                val signalMetrics = parseRouterSignalMetrics(routerSignal)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = RoutixSurface)
                 ) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("ROUTER SIGNAL / NETWORK STATUS", color = RoutixMuted, fontSize = 11.sp, letterSpacing = 1.sp)
-                        Text(routerSignal, color = RoutixText, fontSize = 13.sp, lineHeight = 19.sp)
-                        Text("Synced from the router live reader. The dashboard keeps the latest values received while the router session is active.", color = RoutixMuted, fontSize = 11.sp)
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("LIVE SIGNAL METRICS", color = RoutixMuted, fontSize = 11.sp, letterSpacing = 1.sp)
+                            Text("● LIVE", color = Color(0xFF65D69A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                        if (signalMetrics.isNotEmpty()) {
+                            signalMetrics.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    pair.forEach { metric ->
+                                        SignalMetricCard(metric, Modifier.weight(1f))
+                                    }
+                                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        } else {
+                            Text("This router page has not exposed standard signal labels yet. The raw readout is shown below.", color = RoutixMuted, fontSize = 12.sp)
+                        }
+                        Text("ROUTER READOUT", color = RoutixMuted, fontSize = 10.sp, letterSpacing = 1.sp)
+                        Text(routerSignal, color = RoutixText, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("Values refresh from the authenticated router page every 5 seconds while live refresh is running.", color = RoutixMuted, fontSize = 11.sp)
                     }
                 }
             }
@@ -359,6 +383,68 @@ internal fun parseRouterSignal(payload: String): String {
             array.optString(i).trim().takeIf { it.isNotBlank() }
         }.distinct().joinToString("\n").take(1800)
     } catch (_: Exception) { "" }
+}
+
+internal data class RouterSignalMetric(val label: String, val value: String)
+
+internal fun parseRouterSignalMetrics(readout: String): List<RouterSignalMetric> {
+    val lines = readout.lines().map { it.trim() }.filter { it.isNotBlank() }
+    val specs = listOf(
+        Triple("RSRP", Regex("\\bRSRP\\b", RegexOption.IGNORE_CASE), true),
+        Triple("RSRQ", Regex("\\bRSRQ\\b", RegexOption.IGNORE_CASE), true),
+        Triple("SINR", Regex("\\bSINR\\b", RegexOption.IGNORE_CASE), true),
+        Triple("RSSI", Regex("\\bRSSI\\b", RegexOption.IGNORE_CASE), true),
+        Triple("RSCP", Regex("\\bRSCP\\b", RegexOption.IGNORE_CASE), true),
+        Triple("Ec/Io", Regex("\\bECIO\\b", RegexOption.IGNORE_CASE), true),
+        Triple("Network", Regex("\\bNetwork\\s*(?:Type|Mode)\\b", RegexOption.IGNORE_CASE), false),
+        Triple("Band", Regex("\\bBand\\b", RegexOption.IGNORE_CASE), false),
+        Triple("Cell ID", Regex("\\bCell\\s*ID\\b", RegexOption.IGNORE_CASE), false),
+        Triple("PCI", Regex("\\bPCI\\b", RegexOption.IGNORE_CASE), false),
+        Triple("EARFCN", Regex("\\bEARFCN\\b", RegexOption.IGNORE_CASE), true),
+        Triple("Operator", Regex("\\bOperator\\b", RegexOption.IGNORE_CASE), false)
+    )
+    val metrics = mutableListOf<RouterSignalMetric>()
+    for ((label, labelPattern, numeric) in specs) {
+        var found: String? = null
+        for (index in lines.indices) {
+            val line = lines[index]
+            val match = labelPattern.find(line) ?: continue
+            val afterLabel = line.substring(match.range.last + 1).trim().trimStart(':', '=', '：', '-', ' ')
+            val candidates = listOf(afterLabel, lines.getOrNull(index + 1).orEmpty())
+            found = candidates.firstNotNullOfOrNull { candidate ->
+                if (candidate.isBlank()) return@firstNotNullOfOrNull null
+                if (numeric) {
+                    Regex("^-?\\d+(?:\\.\\d+)?\\s*(?:dBm|dB|MHz|kHz)?", RegexOption.IGNORE_CASE)
+                        .find(candidate)?.value?.trim()?.takeIf { it.isNotBlank() }
+                } else {
+                    candidate.takeIf {
+                        it.length <= 80 &&
+                            !specs.any { other -> other.second.containsMatchIn(it) } &&
+                            !it.matches(Regex("(?i)^(signal|network status|status)$"))
+                    }
+                }
+            }
+            if (found != null) break
+        }
+        if (found != null && metrics.none { it.label == label }) {
+            metrics.add(RouterSignalMetric(label, found))
+        }
+    }
+    return metrics
+}
+
+@Composable
+private fun SignalMetricCard(metric: RouterSignalMetric, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF192638))
+    ) {
+        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(metric.label.uppercase(), color = RoutixMuted, fontSize = 10.sp, letterSpacing = 0.8.sp)
+            Text(metric.value, color = RoutixText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+    }
 }
 
 internal fun parseConnectedDevices(payload: String): List<ConnectedDevice> {
