@@ -96,6 +96,25 @@ class NetworkStatusTest {
     }
 
     @Test
+    fun parsesNegativeSignalMetricsAndNetworkMetadata() {
+        val metrics = parseRouterSignalMetrics(
+            """
+            RSRP: -96 dBm
+            RSRQ: -12 dB
+            SINR: 8 dB
+            RSSI: -72 dBm
+            Network Type: LTE
+            Band: B3
+            """.trimIndent()
+        )
+        assertEquals("-96 dBm", metrics.first { it.label == "RSRP" }.value)
+        assertEquals("-12 dB", metrics.first { it.label == "RSRQ" }.value)
+        assertEquals("8 dB", metrics.first { it.label == "SINR" }.value)
+        assertEquals("LTE", metrics.first { it.label == "Network" }.value)
+        assertEquals("B3", metrics.first { it.label == "Band" }.value)
+    }
+
+    @Test
     fun adminProbeUsesOnlyTheDocumentedCommonPorts() {
         assertEquals(listOf(80, 443, 8080, 8443), ROUTER_ADMIN_PORTS)
     }

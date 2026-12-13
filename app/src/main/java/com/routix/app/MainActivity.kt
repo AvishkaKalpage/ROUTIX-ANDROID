@@ -22,11 +22,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +72,10 @@ internal object RouterSignalStore {
         private set
     var lastUpdated by mutableStateOf("Waiting for router data")
         private set
+    var live by mutableStateOf(false)
+        private set
+
+    fun setLive(active: Boolean) { live = active }
 
     fun update(payload: String) {
         val readout = parseRouterSignal(payload)
@@ -102,6 +110,7 @@ class MainActivity : ComponentActivity() {
             val routerSignal = RouterSignalStore.signal
             val routerSignalHistory = RouterSignalStore.history
             val routerSignalLastUpdated = RouterSignalStore.lastUpdated
+            val routerSignalLive = RouterSignalStore.live
             val routerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
                 if (activityResult.resultCode == RESULT_OK) {
                     val payload = activityResult.data?.getStringExtra(EXTRA_CONNECTED_DEVICES_JSON)
@@ -131,7 +140,9 @@ class MainActivity : ComponentActivity() {
                     devicesLoaded = devicesLoaded,
                     routerSignal = routerSignal,
                     routerSignalHistory = routerSignalHistory,
-                    routerSignalLastUpdated = routerSignalLastUpdated
+                    routerSignalLastUpdated = routerSignalLastUpdated,
+                    routerSignalLive = routerSignalLive,
+                    onOpenPrivacyPolicy = { openPrivacyPolicy(this) }
                 )
             }
         }
@@ -142,6 +153,15 @@ private fun routerAdminIntent(context: Context, gateway: String): Intent? {
     val validUrl = routerAdminUrl(gateway) ?: return null
     return Intent(context, RouterAdminActivity::class.java)
         .putExtra(RouterAdminActivity.EXTRA_GATEWAY_URL, validUrl)
+}
+
+private fun openPrivacyPolicy(context: Context) {
+    val policyUrl = "https://github.com/AvishkaKalpage/ROUTIX-ANDROID/blob/main/docs/PRIVACY_POLICY.md"
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(policyUrl)))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No browser app is available.", Toast.LENGTH_SHORT).show()
+    }
 }
 
 private fun openRouterAdminPage(context: Context, url: String) {
@@ -191,16 +211,19 @@ private fun RoutixDashboard(
     devicesLoaded: Boolean,
     routerSignal: String,
     routerSignalHistory: List<SignalHistorySample>,
-    routerSignalLastUpdated: String
+    routerSignalLastUpdated: String,
+    routerSignalLive: Boolean,
+    onOpenPrivacyPolicy: () -> Unit
 ) {
     var result by remember {
         mutableStateOf(NetworkCheckResult("Not checked", "Check your current connection to identify the local network gateway."))
     }
     var probeSummary by remember { mutableStateOf("Not tested") }
     var probing by remember { mutableStateOf(false) }
+    var showPrivacyDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    Surface(modifier = Modifier.fillMaxSize(), color = RoutixBackground) {
+    Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), color = RoutixBackground) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -212,7 +235,7 @@ private fun RoutixDashboard(
             ) {
                 Column {
                     Text("ROUTIX", color = RoutixText, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Text("HOME NETWORK CONTROL", color = RoutixMuted, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                    Text("HOME ROUTER MONITOR", color = RoutixMuted, fontSize = 10.sp, letterSpacing = 1.5.sp)
                 }
                 Text(
                     "LOCAL",
@@ -322,7 +345,7 @@ private fun RoutixDashboard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("LIVE SIGNAL METRICS", color = RoutixMuted, fontSize = 11.sp, letterSpacing = 1.sp)
-                            Text("● LIVE", color = Color(0xFF65D69A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(if (routerSignalLive) "● LIVE" else "○ LAST READING", color = if (routerSignalLive) Color(0xFF65D69A) else RoutixMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                         Text("Last router reading  •  $routerSignalLastUpdated", color = RoutixMuted, fontSize = 11.sp)
                         buildSignalHealthSummary(signalMetrics)?.let { summary ->
@@ -404,6 +427,35 @@ private fun RoutixDashboard(
                 fontSize = 12.sp,
                 lineHeight = 18.sp
             )
+            TextButton(onClick = { showPrivacyDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Privacy & Safety", color = RoutixMuted)
+            }
+            Text("ROUTIX  •  Version 1.0.0", color = RoutixMuted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            if (showPrivacyDialog) {
+                AlertDialog(
+                    onDismissRequest = { showPrivacyDialog = false },
+                    title = { Text("Privacy & Safety") },
+                    text = {
+                        Column(
+                            modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("ROUTIX is designed to work locally with your own Wi-Fi router. It has no user account, advertising, analytics, or ROUTIX cloud service.")
+                            Text("Network details such as your private gateway IP, phone local IP and Wi-Fi interface are read from Android and displayed on this device.")
+                            Text("When you choose to load router information, ROUTIX reads only visible signal values and the visible connected-device table from the router page. This may include device names, local IP addresses, MAC addresses and Wi-Fi network names.")
+                            Text("Router credentials are entered directly into the router login page. ROUTIX does not read or save passwords, cookies, authentication tokens or session identifiers. The in-app router session is cleared when its screen is closed.")
+                            Text("ROUTIX does not send the dashboard data to the developer or to an analytics service. Live readings and the short signal history are held in app memory.")
+                            Text("The app needs network permissions to discover your local gateway and communicate with your router. Some routers use HTTP for their local admin page; use ROUTIX only on a trusted private Wi-Fi network.")
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showPrivacyDialog = false; onOpenPrivacyPolicy() }) { Text("Full privacy policy") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showPrivacyDialog = false }) { Text("Close") }
+                    }
+                )
+            }
         }
     }
 }

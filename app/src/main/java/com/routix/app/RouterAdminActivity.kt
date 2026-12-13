@@ -54,6 +54,7 @@ class RouterAdminActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RouterSignalStore.setLive(false)
         val startUrl = intent.getStringExtra(EXTRA_GATEWAY_URL)
         val parsed = startUrl?.let(Uri::parse)
         val host = parsed?.host
@@ -69,6 +70,10 @@ class RouterAdminActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(16, 16, 16, 8)
             setBackgroundColor(android.graphics.Color.rgb(9, 13, 20))
+            setOnApplyWindowInsetsListener { view, insets ->
+                view.setPadding(16, 16 + insets.systemWindowInsetTop, 16, 8 + insets.systemWindowInsetBottom)
+                insets
+            }
         }
         rootLayout = root
         val heading = TextView(this).apply {
@@ -125,6 +130,7 @@ class RouterAdminActivity : Activity() {
             isEnabled = false
             setOnClickListener { inspectPageStructure() }
         }
+        inspectButton.visibility = if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) android.view.View.VISIBLE else android.view.View.GONE
         root.addView(heading)
         root.addView(status)
         root.addView(progress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 6))
@@ -166,13 +172,13 @@ class RouterAdminActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 pageLoaded = isAllowedRouterUrl(Uri.parse(url))
-                if (pageLoaded) installRequestMonitor()
+                if (pageLoaded && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) installRequestMonitor()
                 status.text = if (pageLoaded) {
                     "Connected to local router • Login stays inside ROUTIX"
                 } else {
                     "Navigation blocked: this page is outside the detected router."
                 }
-                inspectButton.isEnabled = pageLoaded
+                inspectButton.isEnabled = pageLoaded && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
                 devicesButton.isEnabled = pageLoaded
                 signalButton.isEnabled = pageLoaded
             }
@@ -275,6 +281,7 @@ class RouterAdminActivity : Activity() {
     private fun toggleSignalAutoRefresh() {
         if (autoRefreshActive) {
             autoRefreshActive = false
+            RouterSignalStore.setLive(false)
             signalRefreshHandler.removeCallbacks(signalRefreshRunnable)
             signalButton.text = "Start live signal refresh"
             status.text = "Live signal refresh paused."
@@ -282,6 +289,7 @@ class RouterAdminActivity : Activity() {
         }
         if (!pageLoaded) return
         autoRefreshActive = true
+        RouterSignalStore.setLive(true)
         openNativeDashboardWhenLiveReady = false
         signalButton.text = "Stop live signal refresh"
         status.text = "Live signal started • Home Dashboard is opening."
@@ -634,6 +642,7 @@ class RouterAdminActivity : Activity() {
 
     override fun onDestroy() {
         autoRefreshActive = false
+        RouterSignalStore.setLive(false)
         signalRefreshHandler.removeCallbacksAndMessages(null)
         if (::webView.isInitialized) {
             webView.stopLoading()

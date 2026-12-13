@@ -6,7 +6,9 @@
     <application
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
-        android:label="ROUTIX"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".RouterAdminActivity" android:exported="false" />
