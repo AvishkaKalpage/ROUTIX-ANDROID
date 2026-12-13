@@ -75,7 +75,7 @@ internal object RouterSignalStore {
     var live by mutableStateOf(false)
         private set
 
-    fun setLive(active: Boolean) { live = active }
+    fun setLiveActive(active: Boolean) { live = active }
 
     fun update(payload: String) {
         val readout = parseRouterSignal(payload)
