@@ -52,6 +52,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.net.Inet4Address
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private const val EXTRA_CONNECTED_DEVICES_JSON = "com.routix.app.CONNECTED_DEVICES_JSON"
 private const val EXTRA_ROUTER_SIGNAL_JSON = "com.routix.app.ROUTER_SIGNAL_JSON"
@@ -63,11 +66,14 @@ internal object RouterSignalStore {
         private set
     var history by mutableStateOf<List<SignalHistorySample>>(emptyList())
         private set
+    var lastUpdated by mutableStateOf("Waiting for router data")
+        private set
 
     fun update(payload: String) {
         val readout = parseRouterSignal(payload)
         signal = readout
         if (readout.isBlank()) return
+        lastUpdated = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         val metrics = parseRouterSignalMetrics(readout)
         fun number(label: String): Float? {
             val value = metrics.firstOrNull { it.label.equals(label, ignoreCase = true) }?.value ?: return null
@@ -95,6 +101,7 @@ class MainActivity : ComponentActivity() {
             var devicesLoaded by remember { mutableStateOf(false) }
             val routerSignal = RouterSignalStore.signal
             val routerSignalHistory = RouterSignalStore.history
+            val routerSignalLastUpdated = RouterSignalStore.lastUpdated
             val routerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
                 if (activityResult.resultCode == RESULT_OK) {
                     val payload = activityResult.data?.getStringExtra(EXTRA_CONNECTED_DEVICES_JSON)
@@ -315,6 +322,7 @@ private fun RoutixDashboard(
                             Text("LIVE SIGNAL METRICS", color = RoutixMuted, fontSize = 11.sp, letterSpacing = 1.sp)
                             Text("● LIVE", color = Color(0xFF65D69A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
+                        Text("Last router reading  •  $routerSignalLastUpdated", color = RoutixMuted, fontSize = 11.sp)
                         buildSignalHealthSummary(signalMetrics)?.let { summary ->
                             SignalHealthCard(summary)
                         }
