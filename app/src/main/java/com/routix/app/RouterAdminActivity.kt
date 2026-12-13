@@ -217,6 +217,7 @@ class RouterAdminActivity : Activity() {
                     }
                 } catch (_: Exception) { "[]" }
                 latestSignalJson = safePayload.takeIf { it != "[]" }
+                if (latestSignalJson != null) RouterSignalStore.update(latestSignalJson!!)
                 sendSignalButton.isEnabled = latestSignalJson != null
                 signalButton.isEnabled = pageLoaded
                 if (latestSignalJson != null && liveSignalText.visibility == android.view.View.VISIBLE) {
