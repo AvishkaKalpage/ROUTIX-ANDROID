@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +45,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,12 +56,28 @@ import java.net.Inet4Address
 private const val EXTRA_CONNECTED_DEVICES_JSON = "com.routix.app.CONNECTED_DEVICES_JSON"
 private const val EXTRA_ROUTER_SIGNAL_JSON = "com.routix.app.ROUTER_SIGNAL_JSON"
 
+internal data class SignalHistorySample(val rsrp: Float?, val sinr: Float?)
+
 internal object RouterSignalStore {
     var signal by mutableStateOf("")
         private set
+    var history by mutableStateOf<List<SignalHistorySample>>(emptyList())
+        private set
 
     fun update(payload: String) {
-        signal = parseRouterSignal(payload)
+        val readout = parseRouterSignal(payload)
+        signal = readout
+        if (readout.isBlank()) return
+        val metrics = parseRouterSignalMetrics(readout)
+        fun number(label: String): Float? {
+            val value = metrics.firstOrNull { it.label.equals(label, ignoreCase = true) }?.value ?: return null
+            return Regex("-?\\d+(?:\\.\\d+)?").find(value)?.value?.toFloatOrNull()
+        }
+        val rsrp = number("RSRP")
+        val sinr = number("SINR")
+        if (rsrp != null || sinr != null) {
+            history = (history + SignalHistorySample(rsrp, sinr)).takeLast(60)
+        }
     }
 }
 
@@ -74,6 +94,7 @@ class MainActivity : ComponentActivity() {
             var connectedDevices by remember { mutableStateOf(emptyList<ConnectedDevice>()) }
             var devicesLoaded by remember { mutableStateOf(false) }
             val routerSignal = RouterSignalStore.signal
+            val routerSignalHistory = RouterSignalStore.history
             val routerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
                 if (activityResult.resultCode == RESULT_OK) {
                     val payload = activityResult.data?.getStringExtra(EXTRA_CONNECTED_DEVICES_JSON)
@@ -101,7 +122,8 @@ class MainActivity : ComponentActivity() {
                     onOpenRouterInApp = { gateway -> routerAdminIntent(this, gateway)?.let(routerLauncher::launch) },
                     connectedDevices = connectedDevices,
                     devicesLoaded = devicesLoaded,
-                    routerSignal = routerSignal
+                    routerSignal = routerSignal,
+                    routerSignalHistory = routerSignalHistory
                 )
             }
         }
@@ -159,7 +181,8 @@ private fun RoutixDashboard(
     onOpenRouterInApp: (String) -> Unit,
     connectedDevices: List<ConnectedDevice>,
     devicesLoaded: Boolean,
-    routerSignal: String
+    routerSignal: String,
+    routerSignalHistory: List<SignalHistorySample>
 ) {
     var result by remember {
         mutableStateOf(NetworkCheckResult("Not checked", "Check your current connection to identify the local network gateway."))
@@ -306,6 +329,9 @@ private fun RoutixDashboard(
                             }
                         } else {
                             Text("This router page has not exposed standard signal labels yet. The raw readout is shown below.", color = RoutixMuted, fontSize = 12.sp)
+                        }
+                        if (routerSignalHistory.isNotEmpty()) {
+                            SignalTrendCard(routerSignalHistory)
                         }
                         Text("ROUTER READOUT", color = RoutixMuted, fontSize = 10.sp, letterSpacing = 1.sp)
                         Text(routerSignal, color = RoutixText, fontSize = 12.sp, lineHeight = 18.sp)
@@ -463,6 +489,69 @@ internal fun parseRouterSignalMetrics(readout: String): List<RouterSignalMetric>
         }
     }
     return metrics
+}
+
+@Composable
+private fun SignalTrendCard(history: List<SignalHistorySample>) {
+    val rsrp = history.mapNotNull { it.rsrp }
+    val sinr = history.mapNotNull { it.sinr }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF101D2C))
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("SIGNAL HISTORY", color = RoutixMuted, fontSize = 10.sp, letterSpacing = 1.sp)
+                Text(history.size.toString() + "/60 samples", color = RoutixMuted, fontSize = 10.sp)
+            }
+            if (rsrp.isNotEmpty()) SignalTrendChart("RSRP", "dBm", rsrp, Color(0xFF68A7FF))
+            if (sinr.isNotEmpty()) SignalTrendChart("SINR", "dB", sinr, Color(0xFF65D69A))
+            Text("Rolling history • last 5 minutes • sampled every 5 seconds", color = RoutixMuted, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun SignalTrendChart(label: String, unit: String, values: List<Float>, lineColor: Color) {
+    val latest = values.last()
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = RoutixText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(String.format("%.1f %s", latest, unit), color = lineColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        Canvas(modifier = Modifier.fillMaxWidth().height(58.dp)) {
+            val top = 5.dp.toPx()
+            val bottom = size.height - 5.dp.toPx()
+            val left = 2.dp.toPx()
+            val right = size.width - 2.dp.toPx()
+            for (fraction in listOf(0.25f, 0.5f, 0.75f)) {
+                val y = top + (bottom - top) * fraction
+                drawLine(Color(0xFF29384B), Offset(left, y), Offset(right, y), strokeWidth = 1.dp.toPx())
+            }
+            val min = values.minOrNull() ?: latest
+            val max = values.maxOrNull() ?: latest
+            val range = (max - min).takeIf { it > 0.001f } ?: 1f
+            val points = values.mapIndexed { index, value ->
+                val x = if (values.size == 1) (left + right) / 2f
+                    else left + (right - left) * index / (values.size - 1).toFloat()
+                val y = bottom - ((value - min) / range) * (bottom - top)
+                Offset(x, y)
+            }
+            if (points.size > 1) {
+                val path = Path().apply {
+                    moveTo(points.first().x, points.first().y)
+                    points.drop(1).forEach { lineTo(it.x, it.y) }
+                }
+                drawPath(path, lineColor, style = Stroke(width = 2.5.dp.toPx()))
+            }
+            points.lastOrNull()?.let { drawCircle(lineColor, radius = 4.dp.toPx(), center = it) }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("MIN " + String.format("%.1f", values.minOrNull() ?: latest), color = RoutixMuted, fontSize = 9.sp)
+            Text("MAX " + String.format("%.1f", values.maxOrNull() ?: latest), color = RoutixMuted, fontSize = 9.sp)
+        }
+    }
 }
 
 @Composable
