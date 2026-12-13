@@ -38,7 +38,17 @@ ROUTIX must not copy that protocol into the app as if it were confirmed for this
 
 ## Current ROUTIX status
 
-ROUTIX currently discovers the Android Wi-Fi gateway and opens the admin page in the external browser. It does not yet authenticate to the router, read router API data, or change router settings.
+The Android app now includes an in-app WebView for the detected private gateway. The user signs in manually. ROUTIX does not inspect credential fields, cookies, local storage, authorization headers, CSRF values, or session tokens.
+
+After sign-in, ROUTIX can read a limited set of data already rendered visibly by the router page:
+- Connected-device table rows (host name, IP address, MAC address, and SSID when present).
+- Visible radio/network status labels and values used for RSRP, RSRQ, SINR, RSSI, RSCP, Ec/Io, network type, band, cell ID, PCI, EARFCN, and operator.
+- A five-second live refresh of visible radio status while the authenticated WebView remains alive, with the native dashboard receiving updates.
+- A rolling in-memory history of up to 60 available RSRP/SINR samples.
+
+The app also records sanitized same-origin request metadata for compatibility research, limited to selected method/path/query field names and non-sensitive command hints. It does not record request headers, arbitrary request bodies, response bodies, credentials, tokens, or session identifiers.
+
+This is DOM-based integration with the currently visible authenticated page, not a verified direct router API client. The exact hardware model and stable API contract remain unknown. ROUTIX still does not change router settings, automate login, or issue guessed reqproc commands. Any future direct API integration must be verified on firmware S20_1.13.4 and compared with the router UI before being enabled.
 
 
 ## Additional firmware-family research (2026-12-13)
