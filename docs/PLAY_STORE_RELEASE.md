@@ -43,7 +43,7 @@ Review every Data Safety answer against the exact Play Console questions and fin
 
 ## Release checklist
 
-- Upload a signed Android App Bundle (AAB), not only an APK.
+- Upload the signed Android App Bundle (AAB) produced for version 1.0.0, not only an APK.
 - Enroll in Play App Signing and protect the upload key and its password separately.
 - Provide a public privacy-policy URL in Play Console and keep the in-app Privacy & Safety entry.
 - Complete the Data Safety form and content rating questionnaire.

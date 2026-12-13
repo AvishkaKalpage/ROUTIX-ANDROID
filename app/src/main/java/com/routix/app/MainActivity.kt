@@ -443,7 +443,7 @@ private fun RoutixDashboard(
                             Text("ROUTIX is designed to work locally with your own Wi-Fi router. It has no user account, advertising, analytics, or ROUTIX cloud service.")
                             Text("Network details such as your private gateway IP, phone local IP and Wi-Fi interface are read from Android and displayed on this device.")
                             Text("When you choose to load router information, ROUTIX reads only visible signal values and the visible connected-device table from the router page. This may include device names, local IP addresses, MAC addresses and Wi-Fi network names.")
-                            Text("Router credentials are entered directly into the router login page. ROUTIX does not read or save passwords, cookies, authentication tokens or session identifiers. The in-app router session is cleared when its screen is closed.")
+                            Text("Router credentials are entered directly into the router login page. ROUTIX does not inspect or export password values, authentication tokens or session identifiers. Android WebView temporarily manages the router session cookies and storage so the page can function; ROUTIX clears that session data when the router screen is closed.")
                             Text("ROUTIX does not send the dashboard data to the developer or to an analytics service. Live readings and the short signal history are held in app memory.")
                             Text("The app needs network permissions to discover your local gateway and communicate with your router. Some routers use HTTP for their local admin page; use ROUTIX only on a trusted private Wi-Fi network.")
                         }

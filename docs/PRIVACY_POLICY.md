@@ -20,7 +20,7 @@ The app only displays values that the connected router page makes available. Mis
 
 ## Router login and credentials
 
-You enter router credentials directly into the router's own administration page inside the app. ROUTIX does not read or store password fields, cookies, authorization headers, CSRF values, authentication tokens or session identifiers. The in-app WebView uses its normal session storage to allow the router page to operate. When the router screen is destroyed, ROUTIX clears the WebView cookies and web storage.
+You enter router credentials directly into the router's own administration page inside the app. ROUTIX does not inspect or export password field values, authorization headers, CSRF values, authentication tokens or session identifiers. Android WebView temporarily manages the router session cookies and storage so the router page can operate. When the router screen is destroyed, ROUTIX clears the WebView cookies and web storage.
 
 The router itself may process credentials and keep its own logs according to its manufacturer's and network operator's practices. ROUTIX does not control those practices.
 

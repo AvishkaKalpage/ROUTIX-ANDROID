@@ -57,3 +57,13 @@ Run the focused unit tests locally with:
 ```bash
 gradle --no-daemon :app:testDebugUnitTest
 ```
+
+
+## Google Play release candidate
+
+- App version: 1.0.0 (versionCode 3).
+- compileSdk and targetSdk: Android API 36.
+- Release validation runs unit tests, release lint, debug APK build, minified release APK build, and release Android App Bundle build.
+- Public privacy policy: `docs/PRIVACY_POLICY.md`.
+- Store listing and submission checklist: `docs/PLAY_STORE_RELEASE.md`.
+- The Play Store upload must use a signed AAB and Play App Signing. Keep the upload keystore and password private and separate from the public source repository.
