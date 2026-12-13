@@ -323,7 +323,7 @@ class RouterAdminActivity : Activity() {
                   getComputedStyle(el).visibility !== 'hidden');
                 const bodyText = (document.body && document.body.innerText) || '';
                 const lines = bodyText.split(/\n+/).map(x => x.trim()).filter(Boolean);
-                const pattern = /signal|rssi|rsrp|rsrq|sinr|rscp|ecio|network\\s*type|network\\s*mode|cell\\s*id|pci|earfcn|band|4g|lte|3g|2g|operator|frequency/i;
+                const pattern = /signal|rssi|rsrp|rsrq|sinr|rscp|ecio|network\s*type|network\s*mode|cell\s*id|pci|earfcn|band|4g|lte|3g|2g|operator|frequency/i;
                 const matches = [];
                 for (let i = 0; i < lines.length; i++) {
                   if (pattern.test(lines[i])) {
