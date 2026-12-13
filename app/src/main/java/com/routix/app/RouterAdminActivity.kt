@@ -41,6 +41,7 @@ class RouterAdminActivity : Activity() {
     private lateinit var signalButton: Button
     private lateinit var sendSignalButton: Button
     private lateinit var liveDashboardButton: Button
+    private lateinit var nativeDashboardButton: Button
     private lateinit var liveSignalText: TextView
     private lateinit var rootLayout: LinearLayout
     private lateinit var webView: WebView
@@ -101,6 +102,17 @@ class RouterAdminActivity : Activity() {
             text = "Back to router page"
             setOnClickListener { showRouterPage() }
         }
+        nativeDashboardButton = Button(this).apply {
+            text = "Open Home Dashboard (Live)"
+            isEnabled = false
+            visibility = android.view.View.GONE
+            setOnClickListener {
+                val dashboardIntent = android.content.Intent(this@RouterAdminActivity, MainActivity::class.java).apply {
+                    addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                }
+                startActivity(dashboardIntent)
+            }
+        }
         liveSignalText = TextView(this).apply {
             text = "Waiting for live router signal…"
             textSize = 16f
@@ -118,6 +130,7 @@ class RouterAdminActivity : Activity() {
         root.addView(devicesButton)
         root.addView(signalButton)
         root.addView(sendSignalButton)
+        root.addView(nativeDashboardButton)
         root.addView(inspectButton)
         root.addView(liveSignalText, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(liveDashboardButton)
@@ -219,6 +232,8 @@ class RouterAdminActivity : Activity() {
                 latestSignalJson = safePayload.takeIf { it != "[]" }
                 if (latestSignalJson != null) RouterSignalStore.update(latestSignalJson!!)
                 sendSignalButton.isEnabled = latestSignalJson != null
+                nativeDashboardButton.isEnabled = latestSignalJson != null
+                if (latestSignalJson != null) nativeDashboardButton.visibility = android.view.View.VISIBLE
                 signalButton.isEnabled = pageLoaded
                 if (latestSignalJson != null && liveSignalText.visibility == android.view.View.VISIBLE) {
                     liveSignalText.text = parseRouterSignalForLiveView(latestSignalJson!!)
@@ -281,6 +296,7 @@ class RouterAdminActivity : Activity() {
         devicesButton.visibility = android.view.View.GONE
         signalButton.visibility = android.view.View.GONE
         sendSignalButton.visibility = android.view.View.GONE
+        nativeDashboardButton.visibility = android.view.View.GONE
         inspectButton.visibility = android.view.View.GONE
         status.visibility = android.view.View.GONE
         liveSignalText.visibility = android.view.View.VISIBLE
@@ -295,6 +311,7 @@ class RouterAdminActivity : Activity() {
         devicesButton.visibility = android.view.View.VISIBLE
         signalButton.visibility = android.view.View.VISIBLE
         sendSignalButton.visibility = android.view.View.VISIBLE
+        nativeDashboardButton.visibility = if (latestSignalJson != null) android.view.View.VISIBLE else android.view.View.GONE
         inspectButton.visibility = android.view.View.VISIBLE
         status.visibility = android.view.View.VISIBLE
         liveSignalText.visibility = android.view.View.GONE
