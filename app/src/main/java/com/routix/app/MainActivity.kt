@@ -52,6 +52,15 @@ import java.net.Inet4Address
 private const val EXTRA_CONNECTED_DEVICES_JSON = "com.routix.app.CONNECTED_DEVICES_JSON"
 private const val EXTRA_ROUTER_SIGNAL_JSON = "com.routix.app.ROUTER_SIGNAL_JSON"
 
+internal object RouterSignalStore {
+    var signal by mutableStateOf("")
+        private set
+
+    fun update(payload: String) {
+        signal = parseRouterSignal(payload)
+    }
+}
+
 private val RoutixBackground = Color(0xFF090D14)
 private val RoutixSurface = Color(0xFF121A26)
 private val RoutixBlue = Color(0xFF3978F6)
@@ -64,7 +73,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var connectedDevices by remember { mutableStateOf(emptyList<ConnectedDevice>()) }
             var devicesLoaded by remember { mutableStateOf(false) }
-            var routerSignal by remember { mutableStateOf("") }
+            val routerSignal = RouterSignalStore.signal
             val routerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
                 if (activityResult.resultCode == RESULT_OK) {
                     val payload = activityResult.data?.getStringExtra(EXTRA_CONNECTED_DEVICES_JSON)
@@ -73,7 +82,7 @@ class MainActivity : ComponentActivity() {
                         devicesLoaded = true
                     }
                     val signalPayload = activityResult.data?.getStringExtra(EXTRA_ROUTER_SIGNAL_JSON)
-                    if (signalPayload != null) routerSignal = parseRouterSignal(signalPayload)
+                    if (signalPayload != null) RouterSignalStore.update(signalPayload)
                 }
             }
             MaterialTheme(
@@ -276,7 +285,7 @@ private fun RoutixDashboard(
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("ROUTER SIGNAL / NETWORK STATUS", color = RoutixMuted, fontSize = 11.sp, letterSpacing = 1.sp)
                         Text(routerSignal, color = RoutixText, fontSize = 13.sp, lineHeight = 19.sp)
-                        Text("Read from visible router status information. Values depend on what the firmware displays.", color = RoutixMuted, fontSize = 11.sp)
+                        Text("Synced from the router live reader. The dashboard keeps the latest values received while the router session is active.", color = RoutixMuted, fontSize = 11.sp)
                     }
                 }
             }
