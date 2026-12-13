@@ -315,6 +315,9 @@ private fun RoutixDashboard(
                             Text("LIVE SIGNAL METRICS", color = RoutixMuted, fontSize = 11.sp, letterSpacing = 1.sp)
                             Text("● LIVE", color = Color(0xFF65D69A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
+                        buildSignalHealthSummary(signalMetrics)?.let { summary ->
+                            SignalHealthCard(summary)
+                        }
                         if (signalMetrics.isNotEmpty()) {
                             signalMetrics.chunked(2).forEach { pair ->
                                 Row(
@@ -445,6 +448,35 @@ internal fun signalQuality(label: String, value: String): String? {
     }
 }
 
+internal data class SignalHealthSummary(val level: String, val detail: String, val metricsUsed: Int)
+
+internal fun buildSignalHealthSummary(metrics: List<RouterSignalMetric>): SignalHealthSummary? {
+    val scores = metrics.mapNotNull { metric ->
+        when (signalQuality(metric.label, metric.value)) {
+            "Excellent" -> 4
+            "Good" -> 3
+            "Fair" -> 2
+            "Weak" -> 1
+            else -> null
+        }
+    }
+    if (scores.isEmpty()) return null
+    val average = scores.average()
+    val level = when {
+        average >= 3.5 -> "Excellent"
+        average >= 2.5 -> "Good"
+        average >= 1.5 -> "Fair"
+        else -> "Weak"
+    }
+    val detail = when (level) {
+        "Excellent" -> "Radio signal is strong. Keep the router in its current position."
+        "Good" -> "Signal is good. Small placement changes may improve consistency."
+        "Fair" -> "Signal is moderate. Try placing the router higher and near a window."
+        else -> "Signal is weak. Move the router near a window and away from obstructions."
+    }
+    return SignalHealthSummary(level, detail, scores.size)
+}
+
 internal fun parseRouterSignalMetrics(readout: String): List<RouterSignalMetric> {
     val lines = readout.lines().map { it.trim() }.filter { it.isNotBlank() }
     val specs = listOf(
@@ -489,6 +521,30 @@ internal fun parseRouterSignalMetrics(readout: String): List<RouterSignalMetric>
         }
     }
     return metrics
+}
+
+@Composable
+private fun SignalHealthCard(summary: SignalHealthSummary) {
+    val color = when (summary.level) {
+        "Excellent" -> Color(0xFF65D69A)
+        "Good" -> Color(0xFF83B6FF)
+        "Fair" -> Color(0xFFFFC66D)
+        else -> Color(0xFFFF7777)
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(15.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF172437))
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("RADIO SIGNAL HEALTH", color = RoutixMuted, fontSize = 10.sp, letterSpacing = 0.9.sp)
+                Text(summary.level.uppercase(), color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(summary.detail, color = RoutixText, fontSize = 12.sp, lineHeight = 17.sp)
+            Text("Based on " + summary.metricsUsed + " available radio metric(s) • not a speed test", color = RoutixMuted, fontSize = 10.sp)
+        }
+    }
 }
 
 @Composable
