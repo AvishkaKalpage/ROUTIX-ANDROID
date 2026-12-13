@@ -35,12 +35,15 @@ class RouterAdminActivity : Activity() {
         const val EXTRA_ROUTER_SIGNAL_JSON = "com.routix.app.ROUTER_SIGNAL_JSON"
     }
 
-    private lateinit var webView: WebView
     private lateinit var status: TextView
     private lateinit var inspectButton: Button
     private lateinit var devicesButton: Button
     private lateinit var signalButton: Button
     private lateinit var sendSignalButton: Button
+    private lateinit var liveDashboardButton: Button
+    private lateinit var liveSignalText: TextView
+    private lateinit var rootLayout: LinearLayout
+    private lateinit var webView: WebView
     private val signalRefreshHandler = Handler(Looper.getMainLooper())
     private var autoRefreshActive = false
     private var latestSignalJson: String? = null
@@ -65,6 +68,7 @@ class RouterAdminActivity : Activity() {
             setPadding(16, 16, 16, 8)
             setBackgroundColor(android.graphics.Color.rgb(9, 13, 20))
         }
+        rootLayout = root
         val heading = TextView(this).apply {
             text = "ROUTIX  /  ROUTER LOGIN"
             textSize = 17f
@@ -89,9 +93,19 @@ class RouterAdminActivity : Activity() {
             setOnClickListener { toggleSignalAutoRefresh() }
         }
         sendSignalButton = Button(this).apply {
-            text = "Send latest signal to dashboard"
+            text = "Open live dashboard"
             isEnabled = false
             setOnClickListener { sendLatestSignalToDashboard() }
+        }
+        liveDashboardButton = Button(this).apply {
+            text = "Back to router page"
+            setOnClickListener { showRouterPage() }
+        }
+        liveSignalText = TextView(this).apply {
+            text = "Waiting for live router signal…"
+            textSize = 16f
+            setTextColor(android.graphics.Color.WHITE)
+            setPadding(16, 24, 16, 24)
         }
         inspectButton = Button(this).apply {
             text = "Inspect page structure (read-only)"
@@ -105,6 +119,10 @@ class RouterAdminActivity : Activity() {
         root.addView(signalButton)
         root.addView(sendSignalButton)
         root.addView(inspectButton)
+        root.addView(liveSignalText, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(liveDashboardButton)
+        liveSignalText.visibility = android.view.View.GONE
+        liveDashboardButton.visibility = android.view.View.GONE
 
         webView = WebView(this)
         webView.settings.javaScriptEnabled = true
@@ -200,6 +218,9 @@ class RouterAdminActivity : Activity() {
                 } catch (_: Exception) { "[]" }
                 latestSignalJson = safePayload.takeIf { it != "[]" }
                 sendSignalButton.isEnabled = latestSignalJson != null
+                if (latestSignalJson != null && liveSignalText.visibility == android.view.View.VISIBLE) {
+                    liveSignalText.text = parseRouterSignalForLiveView(latestSignalJson!!)
+                }
                 status.text = if (latestSignalJson != null) {
                     "Live signal updated • latest values ready to send."
                 } else {
@@ -250,15 +271,41 @@ class RouterAdminActivity : Activity() {
         }
     }
 
+    // Keep the authenticated router WebView alive behind this live view so the
+    // five-second reader can continue updating the values on screen.
     private fun sendLatestSignalToDashboard() {
-        val payload = latestSignalJson ?: return
-        autoRefreshActive = false
-        signalRefreshHandler.removeCallbacks(signalRefreshRunnable)
-        setResult(
-            Activity.RESULT_OK,
-            android.content.Intent().putExtra(EXTRA_ROUTER_SIGNAL_JSON, payload)
-        )
-        finish()
+        if (latestSignalJson == null) return
+        webView.visibility = android.view.View.INVISIBLE
+        devicesButton.visibility = android.view.View.GONE
+        signalButton.visibility = android.view.View.GONE
+        sendSignalButton.visibility = android.view.View.GONE
+        inspectButton.visibility = android.view.View.GONE
+        status.visibility = android.view.View.GONE
+        liveSignalText.visibility = android.view.View.VISIBLE
+        liveDashboardButton.visibility = android.view.View.VISIBLE
+        liveSignalText.text = parseRouterSignalForLiveView(latestSignalJson!!)
+        status.text = "Live dashboard active. Router values refresh every 5 seconds."
+        // Keep the router page and polling loop alive; do not finish this Activity.
+    }
+
+    private fun showRouterPage() {
+        webView.visibility = android.view.View.VISIBLE
+        devicesButton.visibility = android.view.View.VISIBLE
+        signalButton.visibility = android.view.View.VISIBLE
+        sendSignalButton.visibility = android.view.View.VISIBLE
+        inspectButton.visibility = android.view.View.VISIBLE
+        status.visibility = android.view.View.VISIBLE
+        liveSignalText.visibility = android.view.View.GONE
+        liveDashboardButton.visibility = android.view.View.GONE
+    }
+
+    private fun parseRouterSignalForLiveView(payload: String): String {
+        return try {
+            val array = org.json.JSONArray(payload)
+            (0 until minOf(array.length(), 16)).map { array.optString(it) }
+                .filter { it.isNotBlank() }.joinToString("\\n\\n")
+                .ifBlank { "No signal values detected. Return to the router page and select Home / Network Status." }
+        } catch (_: Exception) { "Signal data unavailable." }
     }
 
     // Reads only visible status labels/text from the current router page.
