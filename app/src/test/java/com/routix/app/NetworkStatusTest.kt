@@ -81,6 +81,21 @@ class NetworkStatusTest {
     }
 
     @Test
+    fun combinesAvailableRadioMetricsIntoHonestSignalHealth() {
+        val strong = buildSignalHealthSummary(
+            listOf(RouterSignalMetric("RSRP", "-78 dBm"), RouterSignalMetric("SINR", "22 dB"))
+        )
+        assertEquals("Excellent", strong?.level)
+        assertEquals(2, strong?.metricsUsed)
+
+        val weak = buildSignalHealthSummary(
+            listOf(RouterSignalMetric("RSRP", "-108 dBm"), RouterSignalMetric("SINR", "-2 dB"))
+        )
+        assertEquals("Weak", weak?.level)
+        assertEquals(null, buildSignalHealthSummary(listOf(RouterSignalMetric("Band", "B3"))))
+    }
+
+    @Test
     fun adminProbeUsesOnlyTheDocumentedCommonPorts() {
         assertEquals(listOf(80, 443, 8080, 8443), ROUTER_ADMIN_PORTS)
     }
