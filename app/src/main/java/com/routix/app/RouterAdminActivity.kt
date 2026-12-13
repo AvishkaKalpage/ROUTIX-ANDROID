@@ -54,7 +54,7 @@ class RouterAdminActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        RouterSignalStore.setLive(false)
+        RouterSignalStore.setLiveActive(false)
         val startUrl = intent.getStringExtra(EXTRA_GATEWAY_URL)
         val parsed = startUrl?.let(Uri::parse)
         val host = parsed?.host
@@ -281,7 +281,7 @@ class RouterAdminActivity : Activity() {
     private fun toggleSignalAutoRefresh() {
         if (autoRefreshActive) {
             autoRefreshActive = false
-            RouterSignalStore.setLive(false)
+            RouterSignalStore.setLiveActive(false)
             signalRefreshHandler.removeCallbacks(signalRefreshRunnable)
             signalButton.text = "Start live signal refresh"
             status.text = "Live signal refresh paused."
@@ -289,7 +289,7 @@ class RouterAdminActivity : Activity() {
         }
         if (!pageLoaded) return
         autoRefreshActive = true
-        RouterSignalStore.setLive(true)
+        RouterSignalStore.setLiveActive(true)
         openNativeDashboardWhenLiveReady = false
         signalButton.text = "Stop live signal refresh"
         status.text = "Live signal started • Home Dashboard is opening."
@@ -642,7 +642,7 @@ class RouterAdminActivity : Activity() {
 
     override fun onDestroy() {
         autoRefreshActive = false
-        RouterSignalStore.setLive(false)
+        RouterSignalStore.setLiveActive(false)
         signalRefreshHandler.removeCallbacksAndMessages(null)
         if (::webView.isInitialized) {
             webView.stopLoading()
