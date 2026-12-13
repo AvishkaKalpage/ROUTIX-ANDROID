@@ -409,7 +409,7 @@ internal fun parseRouterSignalMetrics(readout: String): List<RouterSignalMetric>
         for (index in lines.indices) {
             val line = lines[index]
             val match = labelPattern.find(line) ?: continue
-            val afterLabel = line.substring(match.range.last + 1).trim().trimStart(':', '=', '：', '-', ' ')
+            val afterLabel = line.substring(match.range.last + 1).trim().trimStart(':', '=', '：', ' ')
             val candidates = listOf(afterLabel, lines.getOrNull(index + 1).orEmpty())
             found = candidates.firstNotNullOfOrNull { candidate ->
                 if (candidate.isBlank()) return@firstNotNullOfOrNull null
