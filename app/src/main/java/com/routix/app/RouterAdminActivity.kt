@@ -47,6 +47,7 @@ class RouterAdminActivity : Activity() {
     private lateinit var webView: WebView
     private val signalRefreshHandler = Handler(Looper.getMainLooper())
     private var autoRefreshActive = false
+    private var openNativeDashboardWhenLiveReady = false
     private var latestSignalJson: String? = null
     private var gatewayHost: String = ""
     private var pageLoaded = false
@@ -238,6 +239,13 @@ class RouterAdminActivity : Activity() {
                 if (latestSignalJson != null && liveSignalText.visibility == android.view.View.VISIBLE) {
                     liveSignalText.text = parseRouterSignalForLiveView(latestSignalJson!!)
                 }
+                if (latestSignalJson != null && openNativeDashboardWhenLiveReady) {
+                    openNativeDashboardWhenLiveReady = false
+                    val dashboardIntent = android.content.Intent(this@RouterAdminActivity, MainActivity::class.java).apply {
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    }
+                    startActivity(dashboardIntent)
+                }
                 status.text = if (latestSignalJson != null) {
                     "Live signal updated • latest values ready to send."
                 } else {
@@ -274,8 +282,9 @@ class RouterAdminActivity : Activity() {
         }
         if (!pageLoaded) return
         autoRefreshActive = true
+        openNativeDashboardWhenLiveReady = true
         signalButton.text = "Stop live signal refresh"
-        status.text = "Live signal refresh started • updating every 5 seconds."
+        status.text = "Starting live signal • Home Dashboard opens automatically when the first reading arrives."
         readVisibleRouterSignal()
         signalRefreshHandler.postDelayed(signalRefreshRunnable, 5000L)
     }
